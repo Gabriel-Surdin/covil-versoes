@@ -186,7 +186,7 @@ try {
   & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$g\cliente.exe" /r:System.Core.dll "$PSScriptRoot\..\docs\ponte\ClienteExemplo.cs"; Exige ($LASTEXITCODE -eq 0) 'o exemplo da ponte compila'
   $nv = 'C:\NuvemTeste\Covil Saves'; New-Item -ItemType Directory -Force $nv | Out-Null
   $sv = "$st\steamapps\common\Portal 2\portal2\SAVE"; New-Item -ItemType Directory -Force $sv | Out-Null; [IO.File]::WriteAllText("$sv\a.sav", 'um')
-  $cj = Get-Content "$dados\config.json" -Raw | ConvertFrom-Json; $cj.ajustes | Add-Member -Force NoteProperty pasta_saves $nv; [IO.File]::WriteAllText("$dados\config.json", ($cj | ConvertTo-Json -Depth 9 -Compress))
+  $cj = Get-Content "$dados\config.json" -Raw | ConvertFrom-Json; if (-not $cj.ajustes) { $cj | Add-Member -Force NoteProperty ajustes ([pscustomobject]@{}) }; $cj.ajustes | Add-Member -Force NoteProperty pasta_saves $nv; [IO.File]::WriteAllText("$dados\config.json", ($cj | ConvertTo-Json -Depth 9 -Compress))
   function Real($parte) { node "$PSScriptRoot\real.cjs" $Fotos $parte; if ($LASTEXITCODE -ne 0) { throw "FALHOU: $parte" } }
   function JogaPortal { Set-ItemProperty 'HKCU:\Software\Valve\Steam' RunningAppID 620 -Type DWord; Start-Sleep 4; Set-ItemProperty 'HKCU:\Software\Valve\Steam' RunningAppID 0 -Type DWord }
   $ajuda = (& "$g\cliente.exe") -join ''; Exige ($ajuda -eq 'instalado, protocolo 1') 'a Ilhota consegue saber que o Covil está instalado'
