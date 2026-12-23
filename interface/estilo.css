@@ -1,0 +1,222 @@
+/* Cara do Covil. Cores, formas e componentes iguais aos da Ilhota (repositório surdin-shell, interface/estilo.css).
+   Nenhuma cor solta: trocar de visual é trocar a classe do <html> (jogo, vidro, clara, preta). */
+@font-face { font-family: 'Inter'; font-weight: 400; font-display: block; src: url(fontes/inter-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Inter'; font-weight: 500; font-display: block; src: url(fontes/inter-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Inter'; font-weight: 600; font-display: block; src: url(fontes/inter-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Inter'; font-weight: 700; font-display: block; src: url(fontes/inter-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Space Grotesk'; font-weight: 600; font-display: block; src: url(fontes/space-grotesk-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Space Grotesk'; font-weight: 700; font-display: block; src: url(fontes/space-grotesk-latin-700-normal.woff2) format('woff2'); }
+
+@property --mc1 { syntax: '<color>'; inherits: true; initial-value: #000; }
+@property --mc2 { syntax: '<color>'; inherits: true; initial-value: #000; }
+@property --mc3 { syntax: '<color>'; inherits: true; initial-value: #000; }
+.cv { --cor: #fff; --cor-txt: #000; --texto: #fff; --mola: cubic-bezier(.3, 1.12, .4, 1);
+  position: relative; box-sizing: border-box; width: 100%; height: 100vh; min-height: 720px; overflow: hidden; padding: 18px;
+  font: 400 14px/1.4 Inter, sans-serif; color: var(--texto); background: var(--painel-bg); transition: --mc1 .9s ease, --mc2 .9s ease, --mc3 .9s ease; }
+.cv *, .cv *::before, .cv *::after { box-sizing: border-box; }
+.cv.jogo { --lav: var(--mc2); --painel-bg: radial-gradient(94% 112% at 96% 0%, var(--mc1) 0%, color-mix(in srgb, var(--mc1) 45%, var(--mc2)) 34%, var(--mc2) 68%, var(--mc3) 100%) #000;
+  --card: rgba(255,255,255,.11); --card2: rgba(255,255,255,.17); --card3: rgba(255,255,255,.24); --trilho: rgba(255,255,255,.27); --fraco: rgba(255,255,255,.8); }
+.cv.vidro { --lav: rgb(18,32,44); --painel-bg: linear-gradient(150deg, #24465c, #16262f 60%, #1c3340);
+  --card: rgba(255,255,255,.1); --card2: rgba(255,255,255,.15); --card3: rgba(255,255,255,.22); --trilho: rgba(255,255,255,.26); --fraco: rgba(255,255,255,.8); }
+.cv.vidro .card { box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 0 0 1px rgba(255,255,255,.09); }
+.cv.preta { --lav: #000; --painel-bg: #000; --card: #141414; --card2: #1F1F1F; --card3: #2A2A2A; --trilho: #333; --fraco: #9A9A9A; }
+.cv.clara { --cor: #1F4FE0; --cor-txt: #fff; --texto: #0D0D0D; --lav: #fff; --painel-bg: #fff; --card: #F0F0EE; --card2: #E4E4E0; --card3: #D8D8D3; --trilho: #C9C9C4; --fraco: #5A5A5A; }
+.cv button { font-family: inherit; color: inherit; border: 0; padding: 0; background: none; cursor: pointer; text-align: left; }
+.cv button:focus-visible { outline: 2px solid var(--texto); outline-offset: 3px; }
+.cv svg { display: block; flex: none; }
+.cv img { display: block; object-fit: cover; }
+.cv h1 { margin: 0; font: 700 56px/1 'Space Grotesk', sans-serif; letter-spacing: -1.2px; text-wrap: balance; overflow-wrap: anywhere; }
+.cv b { font-weight: 600; }
+.sg { font-family: 'Space Grotesk', sans-serif; }
+.fr { color: var(--fraco); }
+/* arte grande que troca suave */
+.artes { position: absolute; inset: 0; overflow: hidden; }
+.artes img { position: absolute; inset: 0; width: 100%; height: 100%; object-position: 67% 50%; opacity: 0; transition: opacity .6s ease; }
+.artes img.on { opacity: 1; }
+/* menu */
+.abas { position: relative; z-index: 3; flex: none; width: 56px; padding: 8px 0; border-radius: 28px; background: var(--card); display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.abas.solta { background: color-mix(in srgb, var(--lav) 72%, transparent); }
+.cv .aba { width: 40px; height: 40px; border-radius: 12px; color: var(--fraco); display: flex; align-items: center; justify-content: center; transition: background-color .15s, color .15s; }
+.cv .aba:hover { color: var(--texto); background: var(--card2); }
+.cv .aba.ativa { background: var(--cor); color: var(--cor-txt); border-radius: 50%; }
+.vao { flex: 1; }
+.jan { position: absolute; z-index: 5; top: 18px; right: 18px; display: flex; gap: 4px; padding: 4px; border-radius: 20px; background: color-mix(in srgb, var(--lav) 72%, transparent); }
+.cv .jan button { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.cv .jan button:hover { background: var(--card3); }
+/* botões */
+.cv .jogar { height: 52px; padding: 0 28px 0 22px; border-radius: 26px; background: var(--cor); color: var(--cor-txt); font-size: 16px; font-weight: 700; display: inline-flex; align-items: center; gap: 10px; transition: transform .15s; }
+.cv .jogar:hover { transform: scale(1.03); }
+.acoes { display: flex; align-items: center; gap: 10px; }
+.card { background: var(--card); border-radius: 18px; padding: 14px; min-width: 0; }
+@media (prefers-reduced-motion: reduce) { .cv, .cv * { transition: none !important; animation: none !important; } }
+.cv { min-height: 640px; outline: none; }
+.cv.app { padding: 0; }
+.cv input { font: 500 14px Inter, sans-serif; color: var(--texto); background: transparent; border: 0; outline: 0; min-width: 0; width: 100%; padding: 0; }
+.cv input::placeholder { color: var(--fraco); }
+.cv *::-webkit-scrollbar { width: 6px; height: 6px; }
+.cv *::-webkit-scrollbar-track { background: transparent; }
+.cv *::-webkit-scrollbar-thumb { background: var(--trilho); border-radius: 3px; }
+.cv h2 { margin: 0; font: 600 16px/1.3 Inter, sans-serif; }
+.cv h1.t { font-size: 24px; letter-spacing: -.3px; line-height: 40px; }
+.cv p { margin: 0; line-height: 1.55; }
+.cv .artes img { animation: surge .6s ease; }
+@keyframes surge { from { opacity: 0; } }
+@keyframes sobe { from { opacity: 0; transform: translateY(14px); } }
+@keyframes nasce { from { opacity: 0; transform: translateY(-16px) scale(.96); } }
+.lava { position: absolute; inset: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--lav) 88%, transparent) 0%, color-mix(in srgb, var(--lav) 58%, transparent) 34%, transparent 62%), linear-gradient(0deg, var(--lav) 6%, color-mix(in srgb, var(--lav) 70%, transparent) 26%, transparent 52%); }
+.moldura { position: relative; height: 100%; display: flex; gap: 22px; padding: 18px; }
+.pag { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 16px; animation: sobe .32s cubic-bezier(.3,1.12,.4,1); }
+.rola { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; margin-right: -12px; padding: 4px 12px 8px 0; }
+.topo { display: flex; align-items: center; gap: 14px; min-height: 40px; padding-right: 132px; flex-wrap: wrap; }
+.lin { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; min-width: 0; }
+.g8 { gap: 8px; } .g12 { gap: 12px; } .g16 { gap: 16px; } .g24 { gap: 24px; } .g30 { gap: 30px; }
+.cresce { flex: 1; min-width: 0; }
+.cv .aba { position: relative; }
+.aba .pt { position: absolute; right: 7px; top: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--texto); }
+.cv .aba::after { content: attr(data-dica); position: absolute; left: 50px; top: 50%; transform: translateY(-50%); z-index: 20; padding: 6px 10px; border-radius: 10px; background: #1F1F1F; color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .15s; }
+.cv .aba:hover::after, .cv .aba:focus-visible::after { opacity: 1; }
+.cv .bt { height: 40px; padding: 0 16px; border-radius: 12px; background: var(--card2); font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background-color .15s; white-space: nowrap; }
+.cv .bt:hover { background: var(--card3); }
+.cv .bt.p { background: var(--cor); color: var(--cor-txt); }
+.cv .bt.q { width: 40px; padding: 0; flex: none; }
+.cv .bt.on { color: var(--cor-txt); background: var(--cor); }
+.campo { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 14px; border-radius: 14px; background: var(--card); }
+.campo:focus-within { box-shadow: inset 0 0 0 2px var(--fraco); }
+.cv .linha { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 60px; padding: 10px 14px; border-radius: 12px; text-align: left; transition: background-color .15s; }
+.cv button.linha:hover { background: var(--card2); }
+.linha > span:first-child { flex: 1; min-width: 0; }
+.linha b { display: block; font-size: 14px; }
+.linha small { display: block; font-size: 12.5px; color: var(--fraco); margin-top: 2px; }
+.chave { flex: none; position: relative; width: 40px; height: 24px; border-radius: 12px; background: var(--trilho); transition: background-color .2s; }
+.chave::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #BDBDBD; transition: transform .25s var(--mola), background-color .2s; }
+.clara .chave::after { background: #fff; }
+.chave.on { background: var(--cor); } .chave.on::after { transform: translateX(16px); background: var(--cor-txt); }
+.segs { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--card2); flex: none; }
+.cv .segs button { height: 32px; padding: 0 13px; border-radius: 9px; color: var(--fraco); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.cv .segs button.ativa { background: var(--texto); color: var(--lav); } .cv.jogo .segs button.ativa, .cv.preta .segs button.ativa { color: #000; } .cv.clara .segs button.ativa { background: #fff; color: #0D0D0D; }
+.cv .sec { display: flex; align-items: center; gap: 12px; width: 100%; height: 42px; padding: 0 14px; border-radius: 12px; font-size: 14px; font-weight: 600; color: var(--fraco); }
+.cv .sec:hover { background: var(--card); } .cv .sec.ativa { background: var(--card2); color: var(--texto); }
+.veu { position: absolute; inset: 0; z-index: 40; background: rgba(0,0,0,.5); display: flex; align-items: flex-start; justify-content: center; padding-top: 11vh; }
+.cv button.fecha { position: absolute; inset: 0; width: 100%; height: 100%; cursor: default; }
+.caixa { outline: 0; position: relative; background: var(--pop); border-radius: 26px; padding: 22px; width: 560px; max-width: calc(100% - 60px); max-height: 76vh; display: flex; flex-direction: column; gap: 16px; animation: nasce .32s var(--mola); overflow: hidden; }
+.cv.jogo { --pop: color-mix(in srgb, var(--mc2) 72%, #0b0b0b); } .cv.vidro { --pop: #1a2c3a; } .cv.preta { --pop: #161616; } .cv.clara { --pop: #fff; }
+.cv .res { display: flex; align-items: center; gap: 14px; width: 100%; padding: 8px 12px 8px 8px; border-radius: 12px; } .cv .res:hover, .cv .res.on { background: var(--card2); } .cv .res img { width: 34px; height: 46px; border-radius: 7px; }
+.aviso { position: absolute; z-index: 60; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-radius: 14px; background: #1F1F1F; color: #fff; font-size: 14px; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.cv .aviso button { text-decoration: underline; min-height: 28px; padding: 0 6px; margin: -4px -6px; }
+.cv .bola { width: 34px; height: 34px; border-radius: 50%; flex: none; } .cv .bola.on { box-shadow: 0 0 0 3px var(--pop, #000), 0 0 0 5px var(--texto); }
+@media (prefers-reduced-motion: reduce) { .cv, .cv *, .cv *::after { transition: none !important; animation: none !important; } }
+
+/* biblioteca, página do jogo e downloads */
+.cv .mais { width: 52px; height: 52px; border-radius: 50%; background: var(--card3); display: inline-flex; align-items: center; justify-content: center; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 14px; font-weight: 500; color: var(--fraco); }
+.meta span { display: inline-flex; align-items: center; gap: 7px; }
+.nov { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; border-radius: 16px; background: var(--card); transition: background-color .15s; min-width: 0; }
+.cv .nov { padding: 10px; background: var(--card); }
+.cv .nov:hover { background: var(--card2); }
+.nov img { width: 40px; height: 52px; border-radius: 8px; flex: none; }
+.nov > span { min-width: 0; flex: 1; }
+.nov b { display: block; font-size: 14px; }
+.nov small { display: block; font-size: 12.5px; color: var(--fraco); }
+.nov.sobre, .cv .nov.sobre { background: color-mix(in srgb, var(--lav) 74%, transparent); }
+.barra { display: block; height: 6px; border-radius: 3px; background: var(--trilho); margin-top: 7px; overflow: hidden; }
+.barra i { display: block; width: 62%; height: 100%; border-radius: 3px; background: var(--cor); }
+.cv .capa { position: relative; display: block; border-radius: 14px; overflow: hidden; flex: none; transition: transform .42s var(--mola), opacity .15s; }
+.capa img { width: 100%; height: 100%; }
+.fontes { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--card); }
+.cv .fonte { height: 34px; padding: 0 14px; border-radius: 10px; color: var(--fraco); font-size: 13px; font-weight: 600; }
+.cv .fonte.ativa { background: var(--cor); color: var(--cor-txt); }
+.lava.forte { background: linear-gradient(90deg, color-mix(in srgb, var(--lav) 90%, transparent) 0%, color-mix(in srgb, var(--lav) 40%, transparent) 50%, transparent 75%), linear-gradient(0deg, var(--lav) 0%, var(--lav) 30%, color-mix(in srgb, var(--lav) 40%, transparent) 62%, transparent 80%); }
+.cv .fonte { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.cv .fonte small { font-size: 12px; opacity: .75; }
+.cv .pil { height: 38px; padding: 0 16px; border-radius: 19px; background: var(--card); color: var(--fraco); font-size: 14px; font-weight: 600; white-space: nowrap; transition: background-color .15s; }
+.cv .pil:hover { background: var(--card2); }
+.cv .pil.ativa { background: var(--cor); color: var(--cor-txt); }
+.grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 22px 16px; }
+.cv .item { min-width: 0; display: flex; flex-direction: column; gap: 9px; text-align: left; }
+.item .capa { width: 100%; aspect-ratio: 2 / 3; }
+.cv .rola:not(.rolando) .item:hover .capa { transform: translateY(-5px); }
+.item .col { width: 100%; overflow: hidden; }
+.cv .item b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; line-height: 1.25; margin-bottom: 2px; }
+.corta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.item small, .ap { font-size: 12.5px; color: var(--fraco); }
+.selo { z-index: 1; position: absolute; right: 8px; bottom: 8px; width: 30px; height: 30px; border-radius: 50%; background: rgba(0,0,0,.68); color: #fff; display: flex; align-items: center; justify-content: center; }
+.larga { position: relative; overflow: hidden; border-radius: 18px; }
+.cv .larga > img { width: 100%; height: 100%; object-position: 67% 50%; }
+.lista { display: flex; flex-direction: column; gap: 8px; }
+.li { display: flex; align-items: center; gap: 16px; padding: 10px 14px 10px 10px; border-radius: 16px; background: var(--card); min-width: 0; }
+.cv button.li { width: 100%; padding: 10px 14px 10px 10px; background: var(--card); }
+.cv button.li:hover { background: var(--card2); }
+.cv .li img { width: 44px; height: 60px; border-radius: 8px; flex: none; }
+.num { font: 700 30px/1.1 'Space Grotesk', sans-serif; letter-spacing: -.5px; }
+.barra.g { height: 10px; border-radius: 5px; margin: 0; }
+.menu { position: absolute; z-index: 50; min-width: 220px; padding: 6px; border-radius: 14px; background: var(--pop); box-shadow: 0 0 0 1px var(--card2), 0 8px 24px rgba(0,0,0,.5); display: flex; flex-direction: column; gap: 2px; animation: nasce .22s var(--mola); }
+.cv .mi { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px 0 10px; border-radius: 9px; font-size: 13.5px; font-weight: 500; white-space: nowrap; } .cv .mi:hover { background: var(--card2); }
+.cartoes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.card.a { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.solto { background: color-mix(in srgb, var(--lav) 70%, transparent) !important; }
+@media (max-width: 1100px) { .cartoes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---- só no app ---- */
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; user-select: none; cursor: default; }
+.cv { min-height: 0; height: 100%; }
+/* o topo arrasta a janela; tudo que se clica fica de fora */
+.arrasta { position: absolute; z-index: 1; left: 0; right: 0; top: 0; height: 58px; app-region: drag; }
+.cv button, .cv input, .cv a, .veu { app-region: no-drag; }
+.puxa { position: absolute; z-index: 9; left: 12px; right: 12px; top: 0; height: 5px; cursor: ns-resize; app-region: no-drag; }
+.max .puxa { display: none; }
+.jan { z-index: 45; }
+.moldura { z-index: 2; pointer-events: none; }
+.abas, .pag { pointer-events: auto; }
+#pag { flex: 1; min-width: 0; min-height: 0; display: flex; }
+.pag.passa { pointer-events: none; } .pag.passa button { pointer-events: auto; }
+.vazio { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding-bottom: 60px; text-align: center; }
+.vazio svg { margin-bottom: 8px; } .vazio h2 { font-size: 20px; } .vazio p { max-width: 46ch; color: var(--fraco); }
+.cv button:disabled { opacity: .55; cursor: default; }
+.sem-foco .cv *, .sem-foco .cv *::before, .sem-foco .cv *::after { animation-play-state: paused !important; }
+.capa .semcapa { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: 12px; background: linear-gradient(160deg, var(--card3), var(--card)); font: 700 16px/1.15 'Space Grotesk', sans-serif; overflow-wrap: anywhere; }
+.capa img { position: relative; }
+/* toda imagem surge quando está pronta */
+#pag img, #cima img { opacity: 0; } #pag img.ok, #cima img.ok { opacity: 1; animation: surge .2s ease; } #pag img.ok[decoding=sync] { animation: none; }
+.espera { animation: surge .4s ease .7s backwards; } /* rápido demais para ler? então nem aparece */
+/* todo botão responde ao mouse e ao clique */
+.cv button:not(:disabled):not(.fecha):active { filter: brightness(.86); } .cv .jogar:not(:disabled):active, .cv .bt:not(:disabled):active, .cv .mais:active { transform: scale(.97); }
+.cv .mais { transition: background-color .15s, transform .15s; } .cv .mais:hover { background: color-mix(in srgb, var(--texto) 34%, transparent); }
+.cv .fonte:not(.ativa):hover, .cv .segs button:not(.ativa):hover { color: var(--texto); background: var(--card2); }
+.cv .bola { transition: transform .15s; } .cv .bola:hover { transform: scale(1.1); } .cv .fileira .capa:hover { opacity: 1; }
+.cv .selo { width: 34px; height: 34px; cursor: pointer; transition: background-color .15s, color .15s; } .cv .selo:hover { background: #fff; color: #000; }
+.cv .aba.ativa::after { display: none; } .cv .aba:hover::after { transition-delay: .35s; }
+.barra i { transition: width .6s linear; }
+/* Rolagem leve: na grade nada anima enquanto rola, e o escurecido é uma película (filtro em cada foto pesa) */
+.item .capa.fora::after { content: ''; position: absolute; inset: 0; background: rgba(8,10,12,.46); } .rola:not(.rolando) .item:hover .capa.fora::after { opacity: 0; }
+.cv .item .capa { transition: transform .12s ease-out; } #pag .item .capa img { opacity: 1; animation: none; }
+.rola { will-change: transform; } /* rolando, o clique vale, mas o mouse não levanta as capas */
+.fileira { display: flex; align-items: flex-end; gap: 12px; height: 204px; }
+.fileira .capa { width: 112px; height: 168px; opacity: .74; transition: width .42s var(--mola), height .42s var(--mola), opacity .15s; }
+.fileira .capa.on { width: 136px; height: 204px; opacity: 1; }
+.artes img { transition: opacity .6s ease; }
+.larga > img { position: absolute; inset: 0; }
+.cv .bt.mini { height: 34px; padding: 0 12px; font-size: 13px; }
+@media (max-width: 1240px) { .fileira .capa { width: 92px; height: 138px; } .fileira .capa.on { width: 112px; height: 168px; } }
+
+/* jogos grátis */
+.ofertas { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 24px 18px; }
+.oferta { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.oferta .larga { display: block; aspect-ratio: 16 / 9; background: linear-gradient(160deg, var(--card3), var(--card)); }
+.oferta .semcapa { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: 14px; font: 700 18px/1.15 'Space Grotesk', sans-serif; overflow-wrap: anywhere; }
+.oferta .larga > img { inset: 0; position: absolute; object-position: center; }
+.oferta > b { font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; } .oferta small { font-size: 13px; color: var(--fraco); }
+.oferta .lin { min-height: 40px; }
+.cv .fonte-dados { align-self: flex-start; min-height: 28px; } .cv .fonte-dados:hover { text-decoration: underline; }
+
+/* loja, página do jogo e saves */
+.cv button.oferta { text-align: left; } .cv button.oferta .larga { transition: transform .12s ease-out; } .cv .rola:not(.rolando) button.oferta:hover .larga, .cv .rola:not(.rolando) .oferta > button.larga:hover { transform: translateY(-4px); }
+.oferta .larga.vitrine { aspect-ratio: 460 / 215; } .oferta > button.larga { width: 100%; }
+.preco { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; } .preco b { font: 700 16px 'Space Grotesk', sans-serif; } .preco s { color: var(--fraco); font-size: 13px; } .preco i { font: 700 12.5px Inter, sans-serif; padding: 3px 7px; border-radius: 7px; background: var(--cor); color: var(--cor-txt); }
+.oferta > .preco { min-height: 24px; } .linha .preco { flex: none; }
+.heroi { min-height: calc(100% - 150px); display: flex; flex-direction: column; justify-content: flex-end; gap: 18px; padding: 0 0 30px 8px; max-width: 860px; }
+.blocos { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; align-items: start; padding-left: 8px; } .blocos .telas { grid-column: 1 / -1; }
+.blocos .card { background: color-mix(in srgb, var(--lav) 55%, var(--card2)); } .blocos .card p { color: var(--fraco); }
+.telas { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; } .cv .telas .larga { display: block; aspect-ratio: 16 / 9; background: var(--card); } .cv .telas .larga:hover { filter: brightness(1.12); }
+.versoes { margin: 0 -8px; } .versoes .linha { padding: 6px 8px; } .linha.destaque { background: var(--card2); }
+.visor { align-items: center; padding: 0; background: rgba(0,0,0,.86); } #cima .visor img { position: relative; max-width: calc(100% - 180px); max-height: calc(100% - 90px); border-radius: 14px; object-fit: contain; } .cv .visor .bt { position: absolute; background: rgba(255,255,255,.16); color: #fff; width: 46px; height: 46px; border-radius: 50%; } .cv .visor .bt:hover { background: rgba(255,255,255,.3); } .cv .visor .esq { left: 26px; } .cv .visor .dir { right: 26px; } .cv .visor .sai { right: 26px; top: 76px; }

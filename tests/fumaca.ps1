@@ -1,0 +1,243 @@
+# Teste de verdade no Windows do GitHub: instala, abre, mexe na janela, atualiza para uma versão boa,
+# depois para uma quebrada (tem que voltar sozinha) e desinstala. Falha = o build falha.
+# Uso: tests/fumaca.ps1 -Instalador a.exe -Boa b.exe -Quebrada c.exe -Fotos pasta
+param([string]$Instalador, [string]$Boa, [string]$Quebrada, [string]$Fotos)
+$ErrorActionPreference = 'Stop'
+$prog = "$env:LOCALAPPDATA\Programs\Covil"; $dados = "$env:LOCALAPPDATA\Covil"; $log = "$dados\log.txt"; $exe = "$prog\Covil.exe"
+New-Item -ItemType Directory -Force $Fotos | Out-Null
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type @'
+using System; using System.Text; using System.Runtime.InteropServices;
+public static class J {
+  public struct R { public int E, T, D, B; }
+  public delegate bool Cada(IntPtr h, IntPtr p);
+  [DllImport("user32.dll")] static extern bool EnumWindows(Cada c, IntPtr p);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r);
+  [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out R r);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, int d, int e);
+  [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);
+  public static IntPtr Achar(uint pid) { IntPtr a = IntPtr.Zero; EnumWindows((h, p) => { uint q; GetWindowThreadProcessId(h, out q); var s = new StringBuilder(99); GetWindowText(h, s, 99); if (q == pid && s.ToString() == "Covil") { a = h; return false; } return true; }, IntPtr.Zero); return a; }
+}
+'@
+# O ícone como a Ilhota e o menu Iniciar pedem ao Windows; conta os pontos roxos do coiote antigo
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class Icone {
+  [StructLayout(LayoutKind.Sequential)] public struct S { public int x, y; }
+  [ComImport, Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface F { [PreserveSig] int GetImage(S t, int o, out IntPtr h); }
+  [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)] static extern void SHCreateItemFromParsingName(string c, IntPtr b, ref Guid i, [MarshalAs(UnmanagedType.Interface)] out F f);
+  public static IntPtr Pegar(string c) { var i = typeof(F).GUID; F f; SHCreateItemFromParsingName(c, IntPtr.Zero, ref i, out f); IntPtr h; f.GetImage(new S { x = 48, y = 48 }, 1, out h); return h; }
+}
+'@
+function Roxo($nome) {
+  $b = [Drawing.Image]::FromHbitmap([Icone]::Pegar('shell:AppsFolder\GabrielSurdin.Covil')); $b.Save("$Fotos\$nome.png"); $n = 0
+  foreach ($x in 0..($b.Width - 1)) { foreach ($y in 0..($b.Height - 1)) { $p = $b.GetPixel($x, $y); if ($p.B -gt $p.G + 40) { $n++ } } }
+  $b.Dispose(); $n
+}
+function Diz($t) { Write-Host "[teste] $t" }
+function Exige($ok, $t) { if ($ok) { Diz "ok: $t" } else { throw "FALHOU: $t" } }
+function Linhas { if (Test-Path $log) { @(Get-Content $log -Encoding UTF8) } else { @() } }
+function Espera($texto, $depois, $seg) { $f = (Get-Date).AddSeconds($seg); while ((Get-Date) -lt $f) { if (@(Linhas | Select-Object -Skip $depois | Where-Object { $_ -like "*$texto*" }).Count) { return $true }; Start-Sleep -Milliseconds 500 }; return $false }
+function Foto($n) { $t = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = New-Object Drawing.Bitmap $t.Width, $t.Height; $g = [Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save("$Fotos\$n.png"); $g.Dispose(); $b.Dispose() }
+# Start-Process -Wait espera também os filhos (o Covil que o instalador abre); aqui só o próprio programa
+function Roda($arq, $args2) { $p = Start-Process $arq $args2 -PassThru; [void]$p.Handle; if (-not $p.WaitForExit(180000)) { throw "FALHOU: $arq não terminou" } }
+function Janela { $p = Get-Process Covil -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Select-Object -First 1; if ($p) { [J]::Achar([uint32]$p.Id) } else { [IntPtr]::Zero } }
+function Preparar($arquivo, $versao) {
+  New-Item -ItemType Directory -Force "$dados\atualizacao" | Out-Null
+  Copy-Item $arquivo "$dados\atualizacao\Covil-$versao.exe" -Force
+  $h = (Get-FileHash "$dados\atualizacao\Covil-$versao.exe" -Algorithm SHA256).Hash.ToLower()
+  [IO.File]::WriteAllText("$dados\atualizacao\pendente.json", (@{ Versao = $versao; Arquivo = "$dados\atualizacao\Covil-$versao.exe"; Sha256 = $h; Tentativas = 0 } | ConvertTo-Json))
+}
+try {
+  try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Diz "resolução: $_" }
+  if (-not (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' -ErrorAction SilentlyContinue)) {
+    Diz 'instalando o WebView2'; Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile "$env:TEMP\wv2.exe"; Start-Process "$env:TEMP\wv2.exe" '/silent /install' -Wait
+  }
+  Diz '0. ícone depois de atualizar das versões antigas'
+  foreach ($v in '0.1.2', '0.2.0') {
+    Invoke-WebRequest "https://github.com/Gabriel-Surdin/covil-versoes/releases/download/v$v/Covil-Instalador.exe" -OutFile "$env:TEMP\covil-$v.exe"
+    Roda "$env:TEMP\covil-$v.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-'; Start-Sleep 4
+    Diz "ícone com a ${v}: roxo=$(Roxo "0-icone-$v")"
+  }
+  Roda $Instalador '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-'; Start-Sleep 4
+  $roxo = Roxo '0-icone-novo'
+  Exige ($roxo -eq 0) "o ícone antigo sumiu (roxo=$roxo)"
+  Roda $exe '--fechar'; Remove-Item $dados -Recurse -Force -ErrorAction SilentlyContinue
+
+  Diz '1. instalar e abrir'
+  Roda $Instalador '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-'
+  Exige (Test-Path $exe) 'instalou'
+  Exige (Espera 'página pronta' 0 60) 'a página abriu'
+  Start-Sleep 3; Foto '1-aberto'
+  $h = Janela; Exige ($h -ne [IntPtr]::Zero -and [J]::IsWindowVisible($h)) 'a janela está na tela'
+
+  Diz '2. janela'
+  $r = New-Object J+R; $c = New-Object J+R; $area = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+  Exige ([J]::IsZoomed($h)) 'abre maximizada'
+  [void][J]::GetWindowRect($h, [ref]$r); [void][J]::GetClientRect($h, [ref]$c)
+  Diz "maximizada $($r.E),$($r.T),$($r.D),$($r.B) cliente $($c.D)x$($c.B) área $area"
+  Exige ($c.D -eq $area.Width -and $c.B -eq $area.Height) 'maximizada ocupa só a área livre, sem faixa de título'
+  $medidas = @()
+  foreach ($i in 1..3) { [void][J]::ShowWindow($h, 9); Start-Sleep 1; [void][J]::GetWindowRect($h, [ref]$r); $medidas += "$($r.E),$($r.T),$($r.D),$($r.B)"; if ($i -eq 1) { Start-Sleep 1; Foto '2-menor' }; [void][J]::ShowWindow($h, 3); Start-Sleep 1 }
+  Diz ($medidas -join ' | '); Exige (@($medidas | Select-Object -Unique).Count -eq 1) 'o tamanho não muda ao maximizar e voltar'
+  [void][J]::SendMessage($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep 2
+  Exige (-not [J]::IsWindowVisible($h) -and (Get-Process Covil)) 'o X guarda perto do relógio'
+  $t0 = Get-Date; Start-Process $exe; while (-not [J]::IsWindowVisible($h) -and ((Get-Date) - $t0).TotalSeconds -lt 25) { Start-Sleep -Milliseconds 200 }
+  Get-Process Covil -ErrorAction SilentlyContinue | ForEach-Object { Diz "processo $($_.Id) respondendo=$($_.Responding) threads=$($_.Threads.Count) cpu=$($_.CPU)" }
+  Diz "reabriu em $([int]((Get-Date) - $t0).TotalMilliseconds) ms"; Start-Sleep 1
+  Exige ([J]::IsWindowVisible($h)) 'abrir de novo traz a mesma janela'
+  Foto '3-reaberto'
+
+  Diz '2b. Steam (uma pasta de mentira, com jogos de verdade)'
+  function Tecla($t) { [Windows.Forms.SendKeys]::SendWait($t); Start-Sleep -Milliseconds 900 }
+  function Tela($nome) { Clica 1500 20; Tecla '^k'; Tecla $nome; Tecla '{ENTER}'; Start-Sleep 1 } # pelo nome: a posição no menu muda
+  function Clica($x, $y) { [J]::SetCursorPos($x, $y) | Out-Null; [J]::mouse_event(2, 0, 0, 0, 0); [J]::mouse_event(4, 0, 0, 0, 0); Start-Sleep -Milliseconds 900; [J]::SetCursorPos(1500, 900) | Out-Null; Start-Sleep -Milliseconds 700 }
+  function Acf($id, $nome, $estado, $total, $baixado) { [IO.File]::WriteAllText("$st\steamapps\appmanifest_$id.acf", "`"AppState`"`n{`n`t`"appid`"`t`t`"$id`"`n`t`"name`"`t`t`"$nome`"`n`t`"StateFlags`"`t`t`"$estado`"`n`t`"installdir`"`t`t`"$nome`"`n`t`"SizeOnDisk`"`t`t`"12345678901`"`n`t`"BytesToDownload`"`t`t`"$total`"`n`t`"BytesDownloaded`"`t`t`"$baixado`"`n}`n") }
+  Roda $exe '--fechar'
+  $st = 'C:\SteamTeste'; $c = "$st\userdata\1\config"; New-Item -ItemType Directory -Force "$st\steamapps", "$st\config", $c | Out-Null
+  New-Item 'HKCU:\Software\Valve\Steam' -Force | Out-Null; Set-ItemProperty 'HKCU:\Software\Valve\Steam' SteamPath 'c:/steamteste'
+  [IO.File]::WriteAllText("$st\config\loginusers.vdf", "`"users`"`n{`n`"76561197960265729`"`n{`n`"PersonaName`" `"Teste \`"Aspas\`"`"`n`"MostRecent`" `"1`"`n}`n}")
+  [IO.File]::WriteAllText("$st\steamapps\libraryfolders.vdf", "`"libraryfolders`"`n{`n`"0`"`n{`n`"path`" `"C:\\SteamTeste`"`n}`n`"1`"`n{`n`"path`" `"Z:\\NaoExiste`"`n}`n}")
+  $t = [DateTimeOffset]::Now.ToUnixTimeSeconds()
+  [IO.File]::WriteAllText("$c\localconfig.vdf", "`"UserLocalConfigStore`" { `"Software`" { `"Valve`" { `"Steam`" { `"apps`" {`n`"620`" { `"LastPlayed`" `"$t`" `"Playtime`" `"754`" }`n`"367500`" { `"LastPlayed`" `"$($t - 90000)`" `"Playtime`" `"2470`" }`n`"292030`" { `"LastPlayed`" `"$($t - 900000)`" `"Playtime`" `"6700`" }`n`"413150`" { `"LastPlayed`" `"$($t - 9900000)`" `"Playtime`" `"35`" }`n} } } } }")
+  Acf 620 'Portal 2' 4 0 0; Acf 367500 'Dragons Dogma' 4 0 0; Acf 570 'Dota 2' 1049602 2000000000 500000000; Acf 228980 'Steamworks Common Redistributables' 4 0 0
+  [IO.File]::WriteAllText("$dados\steam.json", "{`"donos`":[620,367500,570,292030],`"quando`":`"$((Get-Date).ToString('s'))`",`"entrar`":false}")
+  $n = (Linhas).Count; Start-Process $exe
+  Exige (Espera 'biblioteca: 3 instalados, 4 jogados, 4 na conta, 4 na lista' $n 60) 'só mostra o que a conta tem: o jogo devolvido (413150) ficou de fora'
+  $f = (Get-Date).AddSeconds(60); while ((Get-Date) -lt $f -and @(Get-ChildItem "$dados\imagens\steam" -Filter *-capa.jpg -ErrorAction SilentlyContinue).Count -lt 4) { Start-Sleep 1 }
+  Exige ((Get-Content "$dados\catalogo.json" -Raw) -match 'Witcher') 'a loja deu o nome do jogo que não está instalado'
+  $ims = @(Get-ChildItem "$dados\imagens\steam"); Diz "imagens: $($ims.Name -join ' ')"; Exige (@($ims | Where-Object Name -like '*-capa.jpg').Count -eq 4) 'baixou as quatro capas, sem a do jogo devolvido'
+  Add-Type -AssemblyName System.Drawing; $cp = [Drawing.Image]::FromFile("$dados\imagens\steam\620-capa.jpg"); Exige ($cp.Width -le 400) "a capa fica no tamanho da tela ($($cp.Width) x $($cp.Height))"; $cp.Dispose()
+  Start-Sleep 4; Foto '5-inicio'
+  Tela 'Biblioteca'; Foto '6-biblioteca'; Acf 570 'Dota 2' 1049602 2000000000 1200000000; Start-Sleep 6; Tela 'Downloads'; Foto '7-downloads'
+  $n = (Linhas).Count; Acf 570 'Dota 2' 4 0 0; Exige (Espera 'pronto: Dota 2' $n 20) 'avisou que o download terminou'; Foto '8-pronto'
+  Roda $exe '--fechar'; Remove-Item "$dados\steam.json"; $n = (Linhas).Count; Start-Process $exe
+  Exige (Espera '0 na conta, 3 na lista' $n 60) 'sem conta conectada, mostra só os instalados'; Start-Sleep 5
+  Clica 46 996; Clica 170 132; Foto '9-lojas'; Clica 1117 122; Start-Sleep 14; Foto '9-entrar'
+
+  Diz '2c. GOG (de mentira, com um joguinho que instala de verdade)'
+  Roda $exe '--fechar'
+  $g = 'C:\GogTeste'; New-Item -ItemType Directory -Force $g | Out-Null
+  [IO.File]::WriteAllText("$g\jogo.cs", 'class J { [System.STAThread] static void Main() { System.Windows.Forms.Application.Run(new System.Windows.Forms.Form { Text = "Jogo Falso", Width = 500, Height = 300 }); } }')
+  & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe "/out:$g\jogo.exe" /r:System.Windows.Forms.dll "$g\jogo.cs"
+  [IO.File]::WriteAllText("$g\jogo.iss", "[Setup]`nAppName=Jogo Falso`nAppVersion=1`nDefaultDirName={autopf}\Falso`nPrivilegesRequired=admin`nOutputDir=$g`nOutputBaseFilename=setup_falso`n[Files]`nSource: `"$g\jogo.exe`"; DestDir: `"{app}`"`n[Registry]`nRoot: HKLM32; Subkey: `"SOFTWARE\GOG.com\Games\1001`"; Flags: uninsdeletekey`nRoot: HKLM32; Subkey: `"SOFTWARE\GOG.com\Games\1001`"; ValueType: string; ValueName: `"gameName`"; ValueData: `"Jogo Falso`"`nRoot: HKLM32; Subkey: `"SOFTWARE\GOG.com\Games\1001`"; ValueType: string; ValueName: `"path`"; ValueData: `"{app}`"`nRoot: HKLM32; Subkey: `"SOFTWARE\GOG.com\Games\1001`"; ValueType: string; ValueName: `"exe`"; ValueData: `"{app}\jogo.exe`"`n")
+  & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "$g\jogo.iss"; Exige ($LASTEXITCODE -eq 0) 'montou o joguinho'
+  $srv = Start-Process node -ArgumentList "`"$PSScriptRoot\gog-falsa.cjs`"", "$g\setup_falso.exe" -PassThru -WindowStyle Hidden
+  Diz "grátis de verdade: $((Get-Content "$dados\log.txt" -Encoding UTF8 | Select-String 'grátis' | Select-Object -Last 2) -join ' | ')"; Remove-Item "$dados\gratis.json" -ErrorAction SilentlyContinue
+  Set-Content "$dados\dev.txt" '1'; [IO.File]::WriteAllText("$dados\lojas-teste.txt", 'http://127.0.0.1:8099')
+  Add-Type -AssemblyName System.Windows.Forms
+  function VaiAoJogo($q) { Clica 1500 20; Tecla '^k'; Tecla $q; Tecla '{ENTER}'; Start-Sleep 1 }
+  # ferramentas, Ubisoft e EA de mentira
+  & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$g\ferramenta.exe" /r:System.Core.dll "$PSScriptRoot\ferramenta-falsa.cs"; Exige ($LASTEXITCODE -eq 0) 'montou as ferramentas de mentira'
+  foreach ($x in 'legendary', 'nile') { New-Item -ItemType Directory -Force "$dados\ferramentas-teste\$x" | Out-Null; Copy-Item "$g\ferramenta.exe" "$dados\ferramentas-teste\$x\$x.exe" }
+  node "$PSScriptRoot\ubisoft-falsa.cjs" "$env:LOCALAPPDATA\Ubisoft Game Launcher\cache\configuration\configurations"
+  New-Item -ItemType Directory -Force 'C:\UbiTeste\Ubi Falso', 'C:\EaTeste\Corrida\__Installer' | Out-Null
+  $ku = 'HKLM:\SOFTWARE\WOW6432Node\Ubisoft\Launcher\Installs\4'; New-Item $ku -Force | Out-Null; Set-ItemProperty $ku InstallDir 'C:/UbiTeste/Ubi Falso/'
+  $ke = 'HKLM:\SOFTWARE\WOW6432Node\EA Games\Corrida'; New-Item $ke -Force | Out-Null; Set-ItemProperty $ke 'Install Dir' 'C:\EaTeste\Corrida\'; Set-ItemProperty $ke DisplayName "Corrida Falsa$([char]0x2122)"
+  [IO.File]::WriteAllText('C:\EaTeste\Corrida\__Installer\installerdata.xml', '<DiPManifest><contentIDs><contentID>71715</contentID></contentIDs></DiPManifest>')
+  $n = (Linhas).Count; Start-Process $exe; [void](Espera 'na lista' $n 60)
+  Exige (Espera 'ubisoft: 2 jogos na biblioteca' $n 20) 'leu a biblioteca da Ubisoft, sem extra nem jogo da Steam'
+  Exige (Espera 'lojas diretas: 3 jogos, 2 instalados' $n 20) 'achou o jogo da Ubisoft e o da EA instalados'
+  Exige (Espera 'grátis: 3 ofertas' $n 30) 'juntou os jogos grátis, sem repetir e sem os de site desconhecido'; Start-Sleep 2; Tela 'gratis'; Start-Sleep 1; Foto '10-gratis'
+  Clica 46 996; Clica 170 132; Clica 1117 242
+  Exige (Espera 'gog: a conta tem 2 jogos' $n 60) 'conectou a GOG e leu a conta'; Start-Sleep 5; Foto '10-gog-conectada'
+  Exige (-not (Select-String -Path "$dados\log.txt" -Pattern 'codigo-falso|acesso-falso|renova-falso' -Quiet)) 'o acesso não aparece no registro'
+  Exige (-not ((Get-ChildItem $dados -File | Where-Object Extension -in '.json', '.acesso' | ForEach-Object { [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($_.FullName)) }) -match 'renova-falso')) 'o acesso fica guardado com proteção'
+  VaiAoJogo 'Jogo Falso'; Foto '11-gog-jogo'; Clica 168 974; Start-Sleep 2; Foto '12-gog-instalar'; Clica 1177 328; Tela 'Downloads'; Start-Sleep 3; Foto '13-gog-baixando'
+  Clica 1768 139; Exige (Espera 'pausado: Jogo Falso' $n 10) 'pausou'; Start-Sleep 2; Foto '14-gog-pausado'
+  $parte = (Get-ChildItem -Path C:\, D:\ -Directory -Filter Jogos -ErrorAction SilentlyContinue | Get-ChildItem -Recurse -File -Force -Filter *.parcial | Measure-Object Length -Sum).Sum; Diz "parado em $parte bytes"; Exige ($parte -gt 1MB) 'guardou o que já baixou'
+  Clica 1768 139; Exige (Espera 'pronto: Jogo Falso' $n 90) 'continuou, conferiu e instalou'; Start-Sleep 2
+  Exige ((Get-Content "$g\pedidos.txt") -match 'continua de [1-9]') 'continuou de onde parou, sem baixar de novo'
+  VaiAoJogo 'Jogo Falso'; Foto '15-gog-pronto'; Clica 168 974; Exige (Espera 'abriu: gog:1001' $n 30) 'abriu o jogo'; Exige ([bool](Get-Process jogo -ErrorAction SilentlyContinue)) 'o jogo está aberto'
+  Start-Process $exe; Start-Sleep 4; Foto '16-gog-jogando'; Clica 168 974; Exige (Espera 'fechou: gog:1001' $n 30) 'o botão Parar fechou o jogo'
+  Clica 263 974; Tecla '{UP}'; Tecla '{ENTER}'; Foto '17-gog-tirar'; Tecla '{ENTER}'; Exige (Espera 'desinstalado: gog:1001' $n 60) 'desinstalou'
+  Exige (-not (Test-Path 'HKLM:\SOFTWARE\WOW6432Node\GOG.com\Games\1001')) 'não sobrou nada do jogo'; Foto '18-gog-fim'
+
+  Diz '2d. Epic e Prime (de mentira)'
+  Clica 46 996; Clica 170 132; Clica 1117 182; Exige (Espera 'epic: a conta tem 2 jogos' $n 60) 'conectou a Epic; a expansão não virou jogo'; Start-Sleep 2
+  Clica 1117 302; Exige (Espera 'prime: a conta tem 1 jogos' $n 60) 'conectou o Prime'; Start-Sleep 2; Foto '20-lojas'
+  Exige (-not (Select-String -Path "$dados\log.txt" -Pattern 'c0d1g0ep1c|codigo-amazon' -Quiet)) 'os códigos de acesso não aparecem no registro'
+  Tela 'Biblioteca'; Start-Sleep 1; Foto '21-biblioteca'
+  VaiAoJogo 'Epic Falso'; Clica 168 974; Start-Sleep 3; Foto '22-epic-instalar'; Clica 1177 328; Tela 'Downloads'; Start-Sleep 3; Foto '23-epic-baixando'
+  Clica 1768 139; Exige (Espera 'pausado: Epic Falso' $n 10) 'pausou a Epic'; Start-Sleep 2; Exige (-not (Get-Process legendary -ErrorAction SilentlyContinue)) 'pausar parou mesmo o download'
+  Clica 1768 139; Exige (Espera 'pronto: Epic Falso' $n 60) 'continuou e instalou pela Epic'; Exige ((Get-Content "$g\pedidos.txt") -match 'ferramenta continua de [1-9]') 'a Epic continuou de onde parou'; Start-Sleep 2
+  VaiAoJogo 'Epic Falso'; Clica 168 974; Exige (Espera 'abriu: epic:Falso1' $n 30) 'abriu o jogo da Epic'; Start-Process $exe; Start-Sleep 4; Clica 168 974; Exige (Espera 'fechou: epic:Falso1' $n 30) 'fechou o jogo da Epic'
+  $m = (Linhas).Count; Clica 46 996; Clica 170 132; Clica 992 182; Exige (Espera 'epic: 1 com vers' $m 30) 'viu que há versão nova'; Start-Sleep 2; Tela 'Downloads'; Start-Sleep 1; Foto '24-atualizando'
+  Exige (Espera 'pronto: Epic Falso' $m 60) 'atualizou o jogo sozinho'; Exige ((Get-Content "$dados\epic\installed.json" -Raw) -match '"version":"2"') 'é a versão nova'; Start-Sleep 2
+  $pe = (Get-Content "$dados\epic\installed.json" -Raw | ConvertFrom-Json).Falso1.install_path
+  VaiAoJogo 'Epic Falso'; Clica 263 974; Tecla '{UP}'; Tecla '{ENTER}'; Tecla '{ENTER}'; Exige (Espera 'desinstalado: epic:Falso1' $n 60) 'desinstalou o da Epic'; Exige (-not (Test-Path $pe)) 'a pasta do jogo saiu'
+  VaiAoJogo 'Prime Falso'; Clica 168 974; Start-Sleep 3; Clica 1177 328; Tela 'Downloads'; Start-Sleep 3
+  $pp = (Get-Content "$dados\downloads.json" -Raw | ConvertFrom-Json)[0]; $pp = Join-Path $pp.Pasta 'Prime Falso'; Exige (Test-Path $pp) 'o Prime está baixando'
+  Clica 1860 139; Foto '25-cancelar'; Tecla '{ENTER}'; Start-Sleep 3; Exige (-not (Test-Path $pp)) 'cancelar apagou só o que tinha baixado'; Exige (Test-Path (Split-Path $pp)) 'a pasta dos jogos continua lá'
+  VaiAoJogo 'Prime Falso'; Clica 168 974; Start-Sleep 3; Clica 1177 328; Exige (Espera 'pronto: Prime Falso' $n 60) 'instalou pelo Prime'; Start-Sleep 2
+  VaiAoJogo 'Prime Falso'; Clica 168 974; Exige (Espera 'abriu: prime:' $n 30) 'abriu o jogo do Prime'; Start-Process $exe; Start-Sleep 4; Clica 168 974; Exige (Espera 'fechou: prime:' $n 30) 'fechou o do Prime'
+  Clica 263 974; Tecla '{UP}'; Tecla '{ENTER}'; Tecla '{ENTER}'; Exige (Espera 'desinstalado: prime:' $n 60) 'desinstalou o do Prime'; Foto '26-fim'
+
+  Diz '2e. Loja, saves e ponte'
+  Roda $exe '--fechar'; $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9333'
+  & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$g\cliente.exe" /r:System.Core.dll "$PSScriptRoot\..\docs\ponte\ClienteExemplo.cs"; Exige ($LASTEXITCODE -eq 0) 'o exemplo da ponte compila'
+  $nv = 'C:\NuvemTeste\Covil Saves'; New-Item -ItemType Directory -Force $nv | Out-Null
+  $sv = "$st\steamapps\common\Portal 2\portal2\SAVE"; New-Item -ItemType Directory -Force $sv | Out-Null; [IO.File]::WriteAllText("$sv\a.sav", 'um')
+  $cj = Get-Content "$dados\config.json" -Raw | ConvertFrom-Json; $cj.ajustes | Add-Member -Force NoteProperty pasta_saves $nv; [IO.File]::WriteAllText("$dados\config.json", ($cj | ConvertTo-Json -Depth 9 -Compress))
+  function Real($parte) { node "$PSScriptRoot\real.cjs" $Fotos $parte; if ($LASTEXITCODE -ne 0) { throw "FALHOU: $parte" } }
+  function JogaPortal { Set-ItemProperty 'HKCU:\Software\Valve\Steam' RunningAppID 620 -Type DWord; Start-Sleep 4; Set-ItemProperty 'HKCU:\Software\Valve\Steam' RunningAppID 0 -Type DWord }
+  $ajuda = (& "$g\cliente.exe") -join ''; Exige ($ajuda -eq 'instalado, protocolo 1') 'a Ilhota consegue saber que o Covil está instalado'
+  $n = (Linhas).Count; $r1 = (& "$g\cliente.exe" '{\"v\":1,\"id\":1,\"tipo\":\"resumo\"}') -join ''; Exige ($r1 -match '"ok":true' -and $r1 -match '"recentes"') 'a ponte abre o Covil quieto e responde'
+  [void](Espera 'na lista' $n 60); Start-Sleep 8
+  $r2 = & "$g\cliente.exe" '{\"v\":1,\"id\":7,\"tipo\":\"buscar\",\"q\":\"portal\"}' '{\"v\":1,\"id\":8,\"tipo\":\"jogar\",\"jogo\":\"steam:999\"}' '{\"v\":1,\"id\":9,\"tipo\":\"inventado\"}' 'isto nao e json' '{\"v\":1,\"id\":10,\"tipo\":\"abrir\",\"tela\":\"loja\"}'
+  $b2 = $r2[0] | ConvertFrom-Json; Exige ($b2.id -eq 7 -and $b2.dados.jogos[0].id -eq 'steam:620' -and $b2.dados.jogos[0].instalado -and $b2.dados.jogos[0].capa -like 'data:image/jpeg*' -and $b2.dados.jogos[0].capa.Length -lt 56000) 'busca pela ponte, com capa pequena'
+  Exige (($r2[1] | ConvertFrom-Json).erro -match 'encontrei' -and ($r2[2] | ConvertFrom-Json).erro -match 'desconhecido' -and ($r2[3] | ConvertFrom-Json).ok -eq $false -and ($r2[4] | ConvertFrom-Json).ok) 'pedido errado recebe um erro claro e não derruba a conversa'
+  Start-Sleep 3; $h = [J]::Achar((Get-Process Covil | Select-Object -First 1).Id); Exige ([J]::IsWindowVisible($h)) 'a ponte traz a janela do Covil'
+  Exige (Espera 'loja: 8 jogos com pre' $n 30) 'baixou os preços da Loja'; Real 'loja'
+  $o = Start-Process "$g\cliente.exe" 'ouvir 25' -PassThru -WindowStyle Hidden -RedirectStandardOutput "$g\eventos.txt"; Start-Sleep 2
+  JogaPortal; Exige (Espera 'save guardado: Portal 2' $n 30) 'guardou o save sozinho ao fechar o jogo'
+  Start-Sleep 2; [IO.File]::WriteAllText("$sv\a.sav", 'dois!'); $m = (Linhas).Count; JogaPortal; Exige (Espera 'save guardado: Portal 2' $m 30) 'guardou a versão nova'
+  $m = (Linhas).Count; JogaPortal; Start-Sleep 8; Exige (@(Get-ChildItem "$nv\Portal 2" -Filter *.zip).Count -eq 2) 'sem mudança, não guarda repetido'
+  $o.WaitForExit(30000) | Out-Null; $ev = Get-Content "$g\eventos.txt" -Raw -Encoding UTF8; Exige ($ev -match '"evento":"jogo-abriu","dados":\{"id":"steam:620","nome":"Portal 2"' -and $ev -match 'jogo-fechou') 'a ponte avisa quando um jogo abre e fecha'
+  Exige (($ev + ($r2 -join '')) -notmatch 'NuvemTeste|SAVE|acesso') 'nada de conta nem de caminho de save passa pela ponte'
+  Real 'saves'; Exige ([IO.File]::ReadAllText("$sv\a.sav") -eq 'um') 'o save voltou de verdade'; Exige (@(Get-ChildItem "$nv\Portal 2" -Filter '*antes de voltar.zip').Count -eq 1) 'e o anterior ficou guardado'
+  Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem; $fz = "$nv\Portal 2\2099-01-01 10.00.00 (INVASOR).zip"; $z = [IO.Compression.ZipFile]::Open($fz, 'Create')
+  foreach ($x in @('s/0', 'mau'), @('covil.json', '{"v":1,"arquivos":{"s/0":"<home>/mau.txt"}}')) { $w = New-Object IO.StreamWriter $z.CreateEntry($x[0]).Open(); $w.Write($x[1]); $w.Dispose() }; $z.Dispose()
+  Real 'mau'; Exige (-not (Test-Path "$env:USERPROFILE\mau.txt") -and [IO.File]::ReadAllText("$sv\a.sav") -eq 'um') 'o save adulterado não escreveu nada'
+  $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = ''; Roda $exe '--fechar'
+  $cj = Get-Content "$dados\config.json" -Raw | ConvertFrom-Json; $cj.ajustes.pasta_saves = ''; [IO.File]::WriteAllText("$dados\config.json", ($cj | ConvertTo-Json -Depth 9 -Compress)); Remove-Item 'C:\NuvemTeste' -Recurse; Start-Process $exe; Start-Sleep 5
+  Remove-Item $ku, $ke -Recurse; Remove-Item 'C:\UbiTeste', 'C:\EaTeste', "$env:LOCALAPPDATA\Ubisoft Game Launcher" -Recurse
+  Stop-Process $srv.Id -ErrorAction SilentlyContinue; Roda $exe '--fechar'; Remove-Item "$dados\dev.txt", "$dados\lojas-teste.txt"; Remove-Item "$dados\ferramentas-teste" -Recurse; Start-Process $exe; Start-Sleep 5
+  Diz "listas: $(Test-Path "$dados\listas.json")"
+
+  Diz '3. atualizar para uma versão boa'
+  Roda $exe '--fechar'; Preparar $Boa '9.9.8'; $n = (Linhas).Count
+  Start-Process $exe
+  Exige (Espera 'vigia: a versão 9.9.8 abriu bem' $n 120) 'atualizou e o vigia confirmou'
+  Exige ((Get-Item $exe).VersionInfo.ProductVersion -like '9.9.8*') 'é a 9.9.8 que está instalada'
+
+  Diz '4. atualizar para uma versão quebrada'
+  Roda $exe '--fechar'; Preparar $Quebrada '9.9.9'; $n = (Linhas).Count
+  Start-Process $exe
+  Exige (Espera 'vigia: a versão 9.9.8 está de volta' $n 240) 'a anterior voltou sozinha'
+  Exige (Espera 'página pronta' $n 60) 'e abriu'
+  Exige ((Get-Item $exe).VersionInfo.ProductVersion -like '9.9.8*' -and (Test-Path "$prog\interface\app.js")) 'com os arquivos certos'
+  Exige ((Get-Content "$dados\config.json" -Raw) -match '"atualizacao_ruim":"9.9.9"') 'a versão ruim ficou marcada'
+  Start-Sleep 3; Foto '4-voltou'
+
+  Diz '5. desinstalar'
+  Roda "$prog\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'; Start-Sleep 8
+  Exige (-not (Test-Path $exe)) 'desinstalou'
+  Exige (Test-Path "$dados\config.json") 'guardou os dados'
+  Exige (-not (Test-Path "$dados\anterior")) 'apagou a cópia da versão anterior'
+  Exige (-not (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).'Covil.Novo') 'não abre mais com o Windows'
+}
+catch { try { Foto 'erro' } catch { }; Write-Host "::error::$_"; exit 1 }
+finally {
+  # O espaço de arquivos do GitHub pode estar cheio: as fotos também saem no registro, pequenas
+  Get-ChildItem $Fotos -Filter *.png | ForEach-Object {
+    $i = [Drawing.Image]::FromFile($_.FullName); $b = New-Object Drawing.Bitmap $i, 1120, ([int](1120 * $i.Height / $i.Width)); $m = New-Object IO.MemoryStream; $b.Save($m, [Drawing.Imaging.ImageFormat]::Jpeg); $i.Dispose(); $b.Dispose()
+    $t = [Convert]::ToBase64String($m.ToArray()); Write-Host "FOTO-INICIO $($_.BaseName)"; for ($k = 0; $k -lt $t.Length; $k += 4000) { Write-Host "FOTO=$($t.Substring($k, [Math]::Min(4000, $t.Length - $k)))" }
+  }
+  Write-Host '--- log do Covil ---'; Linhas | ForEach-Object { Write-Host $_ }; if (Test-Path $log) { Copy-Item $log $Fotos } }

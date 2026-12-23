@@ -1,0 +1,170 @@
+# Monta o Covil no GitHub (Windows), gera o instalador e, quando é uma versão (tag v1.2.3), publica.
+#  - Todo envio para "main": monta e guarda o instalador como "artifact" (para testar).
+#  - Outros ramos (trabalho): monta e testa, NUNCA publica.
+#  - Só no "main": se a versão do versao.txt ainda não foi publicada: publica na página Releases, com o SHA256.txt que a
+#    atualização automática confere. Ou seja: publicar = subir o número em versao.txt (+ docs/versoes/X.Y.Z.md).
+name: Montar o Covil
+
+on:
+  push:
+    branches: [main, trabalho]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  montar:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Versão
+        id: versao
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $base = (Get-Content versao.txt -Raw).Trim()
+          $repo = '${{ github.repository }}'
+          # Publica quando a versão do versao.txt ainda não existe na página de downloads
+          $rascunho = gh release view "v$base" --repo $repo --json isDraft --jq .isDraft 2>$null
+          if ($rascunho -eq 'true' -and '${{ github.ref }}' -eq 'refs/heads/main') { gh release delete "v$base" --repo $repo --yes --cleanup-tag *> $null; $rascunho = $null }
+          # Só o main publica: os outros ramos apenas montam e testam
+          $publicar = (-not $rascunho) -and ('${{ github.ref }}' -eq 'refs/heads/main')
+          $global:LASTEXITCODE = 0
+          if ($publicar) { $v = $base; $sufixo = '' }
+          else { $v = "$base-dev.$env:GITHUB_RUN_NUMBER"; $sufixo = "dev.$env:GITHUB_RUN_NUMBER" }
+          "Versão $v (publicar: $publicar, em $repo)"
+          "versao=$v" >> $env:GITHUB_OUTPUT
+          "base=$base" >> $env:GITHUB_OUTPUT
+          "sufixo=$sufixo" >> $env:GITHUB_OUTPUT
+          "publicar=$($publicar.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          "repo=$repo" >> $env:GITHUB_OUTPUT
+
+      - name: Testes da página
+        shell: pwsh
+        run: |
+          node --check interface/app.js
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          node --test @(Get-ChildItem tests -Filter *.test.cjs | ForEach-Object FullName)
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          npm install --no-save --no-package-lock --silent playwright-core@1.49.1
+          node tests/uso.cjs
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Compilar
+        shell: pwsh
+        run: |
+          $p = @('publish', 'app/Covil/Covil.csproj', '-c', 'Release', '-r', 'win-x64', '--self-contained', '-o', 'publicar', "-p:VersionPrefix=${{ steps.versao.outputs.base }}")
+          if ('${{ steps.versao.outputs.sufixo }}') { $p += "-p:VersionSuffix=${{ steps.versao.outputs.sufixo }}" }
+          dotnet @p
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Remove-Item publicar\*.pdb -ErrorAction SilentlyContinue
+
+      # Epic (legendary) e Prime (nile): programas abertos, montados aqui do código deles. O número do commit trava o código
+      # e as bibliotecas vêm travadas por código (uv.lock do legendary; docs/ferramentas para o nile), então ninguém troca o conteúdo sem o Covil perceber.
+      - uses: actions/checkout@v4
+        with: { repository: derrod/legendary, ref: 42f6bdeadde3a9526dc8eb713763476999ac217b, path: .ferramentas/legendary, persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { repository: imLinguin/nile, ref: 1ed408ab51709e294034be7b1662288da840ff7f, path: .ferramentas/nile, persist-credentials: false }
+      - id: guardadas
+        uses: actions/cache@v4
+        with: { path: .ferramentas/prontas, key: ferramentas-4-42f6bdea-1ed408ab }
+      - uses: actions/setup-python@v5
+        if: steps.guardadas.outputs.cache-hit != 'true'
+        with: { python-version: '3.12' }
+      - name: Montar as ferramentas
+        if: steps.guardadas.outputs.cache-hit != 'true'
+        shell: pwsh
+        env: { PYTHONOPTIMIZE: 1 }
+        run: |
+          pip install --quiet uv==0.11.7
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $monta = @('-m', 'PyInstaller', '--noconfirm', '--onedir', '--console', '--paths', '.', '--distpath', '../prontas')
+          Push-Location .ferramentas/legendary
+          uv sync --locked --extra pyinstaller_build
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          .venv/Scripts/python.exe @monta --copy-metadata legendary-gl --name legendary legendary/cli.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Copy-Item LICENSE ../prontas/legendary/LICENCA.txt; Pop-Location
+          Push-Location .ferramentas/nile
+          uv venv --python 3.12 .venv; uv pip install --quiet --require-hashes -r ../../docs/ferramentas/nile-requisitos.txt
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          .venv/Scripts/python.exe @monta --name nile nile/cli.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Copy-Item LICENSE.md ../prontas/nile/LICENCA.txt; Pop-Location
+      - name: Conferir as ferramentas
+        shell: pwsh
+        run: |
+          Copy-Item .ferramentas/prontas publicar/ferramentas -Recurse
+          "Programas abertos usados pelo Covil (licença GPL-3, texto em cada pasta):`nlegendary 0.21.1: https://github.com/derrod/legendary/tree/42f6bdeadde3a9526dc8eb713763476999ac217b`nnile 1.2.0: https://github.com/imLinguin/nile/tree/1ed408ab51709e294034be7b1662288da840ff7f" | Out-File -Encoding utf8 publicar/ferramentas/LEIA-ME.txt
+          $env:LEGENDARY_CONFIG_PATH = "$pwd\.ferramentas\t1"; $env:NILE_CONFIG_PATH = "$pwd\.ferramentas\t2"
+          $v = & publicar/ferramentas/legendary/legendary.exe --version; "$v"; if ("$v" -notmatch '0\.21\.1') { exit 1 }
+          $i = & publicar/ferramentas/legendary/legendary.exe list-installed --tsv; "$i"; if ("$i" -notmatch "^App name\tApp title\tInstalled version\tAvailable version\tUpdate available") { exit 1 }
+          $n = & publicar/ferramentas/nile/nile.exe auth --login --non-interactive | Out-String; $o = $n.Substring($n.IndexOf('{')) | ConvertFrom-Json
+          if (-not ($o.url -like 'https://amazon.com/ap/signin*' -and $o.client_id -and $o.code_verifier -and $o.serial)) { "o nile não respondeu como esperado"; exit 1 }
+          "nile responde"; "{0:0} MB" -f ((Get-ChildItem publicar/ferramentas -Recurse | Measure-Object Length -Sum).Sum / 1MB); exit 0
+
+      - name: Instalador
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc "/DVersao=${{ steps.versao.outputs.versao }}" "/DVersaoBase=${{ steps.versao.outputs.base }}" "/DOrigem=..\publicar" instalador\Covil.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $h = (Get-FileHash saida\Covil-Instalador.exe -Algorithm SHA256).Hash.ToLower()
+          "$h  Covil-Instalador.exe" | Out-File -Encoding ascii saida\SHA256.txt
+          Get-Item saida\* | Format-Table Name, Length
+
+      # Duas versões de mentira, só para o teste: uma boa (9.9.8) e uma quebrada (9.9.9, sem a página)
+      - name: Teste no Windows (instalar, janela, atualizar, voltar, desinstalar)
+        timeout-minutes: 30
+        shell: pwsh
+        run: |
+          dotnet publish app/Covil/Covil.csproj -c Release -r win-x64 --self-contained -o teste\boa -p:VersionPrefix=9.9.8 | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          dotnet publish app/Covil/Covil.csproj -c Release -r win-x64 --self-contained -o teste\quebrada -p:VersionPrefix=9.9.9 | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Remove-Item teste\quebrada\interface\app.js
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          foreach ($x in @('boa', '9.9.8'), @('quebrada', '9.9.9')) {
+            & $iscc /Qp "/DVersao=$($x[1])" "/DVersaoBase=$($x[1])" "/DOrigem=..\teste\$($x[0])" "/O$pwd\teste\saida" "/F$($x[0])" /DRapido instalador\Covil.iss
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+          tests/fumaca.ps1 -Instalador (Resolve-Path saida\Covil-Instalador.exe) -Boa (Resolve-Path teste\saida\boa.exe) -Quebrada (Resolve-Path teste\saida\quebrada.exe) -Fotos "$pwd\fotos"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: fotos-do-teste
+          path: fotos/*
+          retention-days: 5
+
+      # cópia de teste: se o espaço do GitHub encher, não impede publicar
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: Covil-${{ steps.versao.outputs.versao }}
+          path: saida/*
+          retention-days: 3
+
+      - name: Publicar a versão
+        if: steps.versao.outputs.publicar == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $repo = '${{ steps.versao.outputs.repo }}'
+          $tag = 'v${{ steps.versao.outputs.versao }}'
+          $notas = "docs/versoes/${{ steps.versao.outputs.versao }}.md"
+          $a = @('release', 'create', $tag, 'saida/Covil-Instalador.exe', 'saida/SHA256.txt', '--repo', $repo, '--title', 'Covil ${{ steps.versao.outputs.versao }}', '--target', '${{ github.sha }}')
+          if (Test-Path $notas) { $a += @('--notes-file', $notas) } else { $a += @('--notes', 'Nova versão do Covil.') }
+          gh @a
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          "Publicado em https://github.com/$repo/releases/tag/$tag"

@@ -1,0 +1,143 @@
+// O que se junta à biblioteca: Loja (Precos), saves na nuvem (Saves), "sobre o jogo" (SteamDetalhes) e a ponte com a Ilhota.
+using System.Text.Json.Nodes;
+using Covil.Lojas;
+
+namespace Covil;
+
+sealed partial class Biblioteca
+{
+    sealed record Cartao(string Id, string Nome, string Loja, bool Instalado, int Minutos, long Ultima, string Capa);
+    readonly List<Cartao> cartoes = new(); Precos precos; Ponte ponte; (HashSet<int> Apps, HashSet<string> Nomes) meus = (new(), new()); // cópia pronta: a Loja e o Grátis leem de outra linha
+    DateTime mudouEm; readonly Dictionary<string, string> capasDaPonte = new();
+
+    public event Action<string, string, string> Aviso; // título, texto e a tela para onde leva
+    public Action<string, string> MostrarTela;
+
+    void IniciarExtras()
+    {
+        precos = new Precos(m => janela.NaTela(() => janela.Enviar(m)), () => meus, (t, x) => janela.NaTela(() => { Aviso?.Invoke(t, x, "loja"); ponte?.Avisar("preco", new { titulo = t, texto = x }); }));
+        ponte = new Ponte(AtenderPonte);
+    }
+    public void Fechar() => ponte?.Parar();
+
+    string PastaDoJogo(string id) => id.StartsWith("steam:") ? jogos.GetValueOrDefault(Numero(id))?.Inst?.Pasta : outros.GetValueOrDefault(id).Posse?.Pasta;
+    string NomeDoJogo(string id) => id.StartsWith("steam:") ? Nome(Numero(id)) : outros.TryGetValue(id, out var o) ? o.Item.Nome : "";
+
+    // ---- abriu e fechou ----
+    void Abriu(string id) => ponte?.Avisar("jogo-abriu", new { id, nome = NomeDoJogo(id) });
+    async void Fechou(string id)
+    {
+        string nome = NomeDoJogo(id), pasta = PastaDoJogo(id); ponte?.Avisar("jogo-fechou", new { id, nome });
+        if (nome == "" || Saves.Pasta == "" || !Ajustes.SavesAuto) return;
+        await Task.Delay(4000); // o jogo termina de gravar
+        try { if (await Task.Run(() => Saves.Fazer(id, nome, pasta))) await MandarSaves(id); }
+        catch (Exception e) { Dados.Log("save de " + id + ": " + e.Message); Avisar("Não consegui guardar o save de " + nome + ". " + e.Message); }
+    }
+
+    // ---- saves ----
+    async Task MandarSaves(string id) { string n = NomeDoJogo(id), p = PastaDoJogo(id); if (n != "") janela.Enviar(await Task.Run(() => Saves.Estado(id, n, p))); }
+    void MandarNuvens() => janela.Enviar(new { tipo = "nuvens", pasta = Saves.Pasta, opcoes = Saves.Nuvens().Select(x => new { nome = x.Nome, caminho = x.Caminho }).ToList() });
+
+    void EscolherNuvem(string caminho)
+    {
+        if (caminho == "") { using var d = new FolderBrowserDialog { Description = "Onde guardar os saves", UseDescriptionForTitle = true }; if (d.ShowDialog(janela) != DialogResult.OK) { MandarNuvens(); return; } caminho = Path.GetFileName(d.SelectedPath) == "Covil Saves" ? d.SelectedPath : Path.Combine(d.SelectedPath, "Covil Saves"); }
+        else if (Saves.Nuvens().All(x => x.Caminho != caminho)) return;
+        try { Directory.CreateDirectory(caminho); Ajustes.PastaDosSaves = caminho; } catch (Exception e) { Dados.Log("saves (pasta): " + e.Message); Avisar("Não consegui usar essa pasta"); }
+        MandarNuvens();
+    }
+
+    bool PedidoExtra(string acao, string id, JsonObject m)
+    {
+        switch (acao)
+        {
+            case "loja-busca": _ = precos.Buscar(id); return true;
+            case "loja-conferir": _ = precos.Conferir(true); return true;
+            case "produto": _ = precos.Produto(id); return true;
+            case "comprar": precos.Comprar(id, (string)m["loja"], (string)m["onde"] == "app"); return true;
+            case "desejo": precos.Desejar(id, (bool?)m["quer"] ?? false, (int?)m["alvo"] ?? 0); return true;
+            case "fonte-precos": Gratis.Abrir("https://isthereanydeal.com/"); return true;
+            case "nuvem": janela.NaTela(() => EscolherNuvem(id)); return true;
+            case "nuvem-desligar": Ajustes.PastaDosSaves = ""; MandarNuvens(); return true;
+            case "sobre": _ = Sobre(id); _ = MandarSaves(id); return true;
+            case "save-guardar":
+                janela.NaTela(async () =>
+                {
+                    string n = NomeDoJogo(id), p = PastaDoJogo(id);
+                    try { bool fez = await Task.Run(() => Saves.Fazer(id, n, p)); Avisar(fez ? "Save guardado" : "O save já está guardado"); } catch (Exception e) { Dados.Log("save de " + id + ": " + e.Message); Avisar(e.Message); }
+                    await MandarSaves(id); Fim("save-guardar" + id);
+                });
+                return true;
+            case "save-voltar":
+                janela.NaTela(async () =>
+                {
+                    string n = NomeDoJogo(id), p = PastaDoJogo(id);
+                    try { if (rodandoDireta == id || "steam:" + rodando == id) throw new Exception("Feche o jogo antes de voltar o save"); string v = (string)m["versao"]; await Task.Run(() => Saves.Voltar(id, n, p, v)); Avisar("Pronto, o save voltou"); }
+                    catch (Exception e) { Dados.Log("save (voltar) de " + id + ": " + e.Message); Avisar(e.Message); }
+                    await MandarSaves(id); Fim("save-voltar" + id);
+                });
+                return true;
+        }
+        return false;
+    }
+
+    // ---- sobre o jogo ----
+    async Task Sobre(string id)
+    {
+        string nome = NomeDoJogo(id); int app = Numero(id);
+        if (app == 0 && nome != "") { if (artes?.GetValueOrDefault(Chave(nome)) == null) await ProcurarArte(nome); app = artes?.GetValueOrDefault(Chave(nome))?.Id ?? 0; }
+        string produto = app > 0 && precos.Achar(app) is { Length: > 0 } x ? x : precos.Achar(nome); if (app > 0) await SteamDetalhes.Buscar(new[] { app }); var d = SteamDetalhes.De(app);
+        janela.NaTela(() => janela.Enviar(new { tipo = "sobre", id, texto = d?.Texto ?? "", telas = d?.Telas ?? new(), nota = d?.Nota ?? 0, votos = d?.Votos ?? 0, produto }));
+    }
+
+    // ---- ponte ----
+    Task<T> NoFio<T>(Func<T> f) { var t = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously); janela.NaTela(() => { try { t.TrySetResult(f()); } catch (Exception e) { t.TrySetException(e); } }); return t.Task; }
+
+    // O mesmo jogo em duas lojas conta uma vez: o instalado, senão o jogado por último
+    List<Cartao> Unicos()
+    {
+        var fora = (Listas()["escondidos"] as JsonArray ?? new()).Select(x => (string)x).ToHashSet();
+        return cartoes.Where(c => !fora.Contains(c.Id)).GroupBy(c => Chave(c.Nome)).Select(g => g.OrderByDescending(c => c.Instalado).ThenByDescending(c => c.Ultima).First()).ToList();
+    }
+    object ParaPonte(Cartao c) => new { id = c.Id, nome = c.Nome, loja = c.Loja, instalado = c.Instalado, horas = Math.Round(c.Minutos / 60.0, 1), ultima = c.Ultima > 0 ? DateTimeOffset.FromUnixTimeSeconds(c.Ultima).LocalDateTime.ToString("s") : null, capa = CapaPequena(c.Capa) };
+    string CapaPequena(string arquivo)
+    {
+        if (arquivo == "" || !File.Exists(arquivo)) return ""; lock (capasDaPonte) if (capasDaPonte.TryGetValue(arquivo, out var s)) return s;
+        byte[] b = SteamCatalogo.Pequena(arquivo, 200); string r = b.Length is > 0 and <= 40 * 1024 ? "data:image/jpeg;base64," + Convert.ToBase64String(b) : ""; lock (capasDaPonte) return capasDaPonte[arquivo] = r;
+    }
+    string Aberto => rodandoDireta != "" ? rodandoDireta : rodando != 0 ? "steam:" + rodando : "";
+    List<object> DownloadsDaPonte() => baixador.Fila.Select(t => (object)new { id = t.Id, nome = t.Nome, estado = t.Estado, porcento = t.Total > 0 ? (int)Math.Min(100, t.Baixado * 100 / t.Total) : 0, velocidade = t.Velocidade, pausa = true }).Concat(steamBaixando.Select(i => (object)new { id = "steam:" + i.Id, nome = Nome(i.Id), estado = i.Ativo ? "baixando" : "pausado", porcento = i.Total > 0 ? (int)Math.Min(100, i.Baixado * 100 / i.Total) : 0, velocidade = 0L, pausa = false })).ToList();
+
+    async Task<object> AtenderPonte(string tipo, JsonObject m)
+    {
+        string jogo = (string)m["jogo"] ?? "";
+        switch (tipo)
+        {
+            case "resumo":
+                var (abertoAgora, recentes, baixar) = await NoFio(() => (cartoes.FirstOrDefault(c => c.Id == Aberto), Unicos().Where(c => c.Ultima > 0 || c.Instalado).OrderByDescending(c => c.Ultima).Take(8).ToList(), DownloadsDaPonte()));
+                return new { nome = "Covil", versao = Dados.Versao, jogando = abertoAgora == null ? null : ParaPonte(abertoAgora), recentes = recentes.Select(ParaPonte).ToList(), downloads = baixar, gratisNovos = gratis.Quantos(), desejosNoPreco = precos.DesejosNoPreco() };
+            case "buscar":
+                string q = Chave((string)m["q"]); if (q == "") return new { jogos = Array.Empty<object>() };
+                var achados = await NoFio(() => Unicos().Where(c => Chave(c.Nome).Contains(q)).OrderByDescending(c => Chave(c.Nome).StartsWith(q)).ThenByDescending(c => c.Instalado).ThenByDescending(c => c.Ultima).Take(8).ToList());
+                return new { jogos = achados.Select(ParaPonte).ToList() };
+            case "jogar" or "parar" or "instalar":
+                return await NoFio<object>(() =>
+                {
+                    var c = cartoes.FirstOrDefault(x => x.Id == jogo) ?? throw new Exception("Não encontrei esse jogo");
+                    if (tipo == "jogar" && !c.Instalado) throw new Exception("O jogo não está instalado"); if (tipo == "parar" && Aberto != jogo) throw new Exception("O jogo não está aberto");
+                    if (tipo == "instalar" && c.Instalado) throw new Exception("O jogo já está instalado");
+                    if (tipo == "instalar" && !jogo.StartsWith("steam:")) MostrarTela?.Invoke("jogo", jogo); // a pasta e o tamanho se escolhem no Covil
+                    else Pedido(new JsonObject { ["acao"] = tipo, ["id"] = jogo });
+                    return new { };
+                });
+            case "abrir":
+                string tela = (string)m["tela"] ?? "inicio"; if (tela is not ("inicio" or "biblioteca" or "jogo" or "loja" or "gratis" or "downloads" or "ajustes")) throw new Exception("Essa tela não existe");
+                return await NoFio<object>(() => { if (tela == "jogo" && cartoes.All(c => c.Id != jogo)) throw new Exception("Não encontrei esse jogo"); MostrarTela?.Invoke(tela, jogo); return new { }; });
+            case "download":
+                return await NoFio<object>(() => { string id = (string)m["jogo"] ?? ""; if (baixador.De(id) == null) throw new Exception("Esse download é controlado pela loja"); switch ((string)m["acao"]) { case "pausar": baixador.Pausar(id); break; case "continuar": baixador.Continuar(id); break; default: throw new Exception("Isso não dá para fazer daqui"); } return new { }; });
+            default: throw new Exception("Pedido desconhecido");
+        }
+    }
+    // No máximo um aviso a cada 3 s; o que ficou para trás sai na próxima batida, para ninguém perder a última mudança
+    bool mudouPendente;
+    void AvisarMudou() { mudouPendente = DateTime.Now - mudouEm < TimeSpan.FromSeconds(3); if (mudouPendente) return; mudouEm = DateTime.Now; ponte?.Avisar("mudou", new { }); }
+}

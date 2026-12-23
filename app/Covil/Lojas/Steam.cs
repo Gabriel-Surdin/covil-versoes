@@ -1,0 +1,139 @@
+// Steam: o que está neste PC sai dos arquivos da própria Steam, sem login. Jogar, instalar e desinstalar são
+// pedidos ao programa da Steam (endereços steam://), que faz o trabalho e mostra as confirmações dele.
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+using Microsoft.Win32;
+
+namespace Covil.Lojas;
+
+static class Steam
+{
+    const string Chave = @"Software\Valve\Steam";
+    // Peças da Steam que não são jogos
+    static readonly HashSet<int> NaoSaoJogos = new() { 228980, 1070560, 1391110, 1628350, 1493710, 2180100 };
+
+    public record Instalacao(int Id, string Nome, bool Pronto, long Tamanho, string Pasta, long Baixado, long Total, bool Ativo);
+
+    public static string Pasta
+    {
+        get
+        {
+            try
+            {
+                using var k = Registry.CurrentUser.OpenSubKey(Chave);
+                string p = (k?.GetValue("SteamPath") as string ?? "").Replace('/', '\\');
+                return p != "" && Directory.Exists(p) ? p : "";
+            }
+            catch { return ""; }
+        }
+    }
+
+    // Conta usada por último neste PC
+    public static (string Nome, string Pasta) Conta()
+    {
+        string p = Pasta; if (p == "") return ("", "");
+        var contas = Vdf.Arquivo(Path.Combine(p, "config", "loginusers.vdf")).No("users").Nos.ToList();
+        if (contas.Count == 0) return ("", "");
+        var c = contas.OrderByDescending(x => x.No.Numero("MostRecent")).ThenByDescending(x => x.No.Numero("Timestamp")).First();
+        return ulong.TryParse(c.Chave, out ulong id) ? (c.No.Texto("PersonaName"), Path.Combine(p, "userdata", (id & 0xffffffff).ToString())) : ("", "");
+    }
+
+    static IEnumerable<string> Bibliotecas()
+    {
+        string p = Pasta; if (p == "") yield break;
+        var vistas = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string principal = Path.Combine(p, "steamapps");
+        if (Directory.Exists(principal) && vistas.Add(principal)) yield return principal;
+        foreach (var (_, n) in Vdf.Arquivo(Path.Combine(principal, "libraryfolders.vdf")).No("libraryfolders").Nos)
+        {
+            string l = n.Texto("path"); if (l == "") continue;
+            l = Path.Combine(l, "steamapps");
+            if (Directory.Exists(l) && vistas.Add(Path.GetFullPath(l))) yield return l;
+        }
+    }
+
+    // Muda quando a Steam mexe em algum jogo: evita ler tudo de novo à toa
+    public static string Assinatura()
+    {
+        long soma = 0; int n = 0;
+        foreach (var b in Bibliotecas())
+            try { foreach (var f in new DirectoryInfo(b).GetFiles("appmanifest_*.acf")) { n++; soma = unchecked(soma * 31 + f.LastWriteTimeUtc.Ticks + f.Name.GetHashCode()); } } catch { }
+        return n + ":" + soma;
+    }
+
+    public static List<Instalacao> Instalados()
+    {
+        var l = new List<Instalacao>();
+        foreach (var b in Bibliotecas())
+        {
+            string[] arquivos; try { arquivos = Directory.GetFiles(b, "appmanifest_*.acf"); } catch { continue; }
+            foreach (var a in arquivos)
+            {
+                var n = Vdf.Arquivo(a).No("AppState");
+                int id = (int)n.Numero("appid"); if (id <= 0 || NaoSaoJogos.Contains(id)) continue;
+                long e = n.Numero("StateFlags"), total = n.Numero("BytesToDownload"), baixado = n.Numero("BytesDownloaded");
+                string pasta = n.Texto("installdir");
+                l.Add(new Instalacao(id, n.Texto("name"), (e & 4) != 0, n.Numero("SizeOnDisk"), pasta == "" ? "" : Path.Combine(b, "common", pasta),
+                    baixado, total > baixado ? total : 0, (e & 0x100400) != 0 && (e & 0x200) == 0));
+            }
+        }
+        return l;
+    }
+
+    // Minutos jogados e última vez, da conta deste PC
+    public static Dictionary<int, (int Minutos, long Ultima)> Jogados()
+    {
+        var d = new Dictionary<int, (int, long)>();
+        var (_, conta) = Conta(); if (conta == "") return d;
+        foreach (var (k, n) in Vdf.Arquivo(Path.Combine(conta, "config", "localconfig.vdf")).No("UserLocalConfigStore", "Software", "Valve", "Steam", "apps").Nos)
+            if (int.TryParse(k, out int id) && !NaoSaoJogos.Contains(id) && (n.Numero("Playtime") > 0 || n.Numero("LastPlayed") > 86400))
+                d[id] = ((int)n.Numero("Playtime"), n.Numero("LastPlayed"));
+        return d;
+    }
+
+    // O jogo da Steam que está aberto agora (0 = nenhum)
+    public static int Rodando()
+    {
+        try { using var k = Registry.CurrentUser.OpenSubKey(Chave); return k?.GetValue("RunningAppID") is int i ? i : 0; } catch { return 0; }
+    }
+
+    // Velocidade que a Steam anota no registro dela, em bytes por segundo
+    public static long Velocidade()
+    {
+        try
+        {
+            string a = Path.Combine(Pasta, "logs", "content_log.txt");
+            if (!File.Exists(a) || DateTime.UtcNow - File.GetLastWriteTimeUtc(a) > TimeSpan.FromSeconds(90)) return 0;
+            using var f = new FileStream(a, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            f.Seek(-Math.Min(f.Length, 16384), SeekOrigin.End);
+            var m = Regex.Matches(new StreamReader(f).ReadToEnd(), @"Current download rate: ([\d.]+) Mbps");
+            return m.Count == 0 ? 0 : (long)(double.Parse(m[^1].Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) * 125000);
+        }
+        catch { return 0; }
+    }
+
+    public static bool Pedir(string acao, int id = 0)
+    {
+        string url = acao switch
+        {
+            "jogar" => "steam://rungameid/" + id, "instalar" => "steam://install/" + id, "desinstalar" => "steam://uninstall/" + id,
+            "downloads" => "steam://open/downloads", _ => null
+        };
+        if (url == null || Pasta == "") return false;
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); return true; }
+        catch (Exception e) { Dados.Log("steam " + acao + ": " + e.Message); return false; }
+    }
+
+    // Arte que a Steam já guardou neste PC
+    public static string ArteLocal(int id, string arquivo)
+    {
+        try
+        {
+            string c = Path.Combine(Pasta, "appcache", "librarycache");
+            if (File.Exists(Path.Combine(c, id + "_" + arquivo))) return Path.Combine(c, id + "_" + arquivo);
+            string d = Path.Combine(c, id.ToString());
+            return Directory.Exists(d) ? Directory.GetFiles(d, arquivo, SearchOption.AllDirectories).FirstOrDefault() ?? "" : "";
+        }
+        catch { return ""; }
+    }
+}

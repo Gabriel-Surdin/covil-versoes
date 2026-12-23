@@ -1,0 +1,6 @@
+bin/
+obj/
+publicar/
+saida/
+*.user
+.vs/

@@ -1,0 +1,108 @@
+# Notas técnicas (ler antes de mexer)
+
+## Estrutura
+
+```
+app/Covil/         programa (C#, .NET 8, WinForms + WebView2)
+  Program.cs       modos do exe (sem nada, --logon, --fechar), instância única
+  Contexto.cs      janela + ícone perto do relógio; X esconde, "Sair do Covil" fecha
+  Janela.cs        janela com WebView2; página servida em https://covil.app/ (pasta interface\)
+  Atualizacao.cs   confere o GitHub, baixa, confere SHA-256, instala
+  Sinal.cs         "mostrar" e "fechar" entre um Covil.exe novo e o aberto (eventos do Windows)
+  Vigia.cs         volta automática: se a versão nova não abre em 2 min, devolve a anterior
+  Ajustes.cs       ajustes que a página pode mudar (lista fechada) e "abrir com o Windows"
+  Leve.cs          sem foco, o WebView2 vai para prioridade baixa e modo econômico
+  Dados.cs         pastas, log, config.json
+interface/         a cara do Covil (HTML/CSS/JS puro, fontes embutidas)
+instalador/        Inno Setup (por usuário, sem admin)
+.github/workflows/ build no Windows; tag vX.Y.Z publica
+docs/              plano, notas, notas de versão (docs/versoes/X.Y.Z.md vira o texto da Release)
+```
+
+## Janela (0.2.0)
+
+- Sem faixa de título por `WM_NCCALCSIZE`; o estilo da janela continua normal, então maximiza só na área livre (a Ilhota reserva o topo). A página arrasta com `app-region: drag` (`.arrasta`); a borda de cima é puxada por `#puxa` → `janela-borda`.
+- O WinForms soma a faixa inexistente ao voltar do maximizado e a janela crescia 31 px por vez: `SetBoundsCore` é ignorado durante `WM_WINDOWPOSCHANGED`/`WM_SIZE`.
+- `WM_CLOSE` mandado por outro programa chega como `TaskManagerClosing`: tratar como o X, senão a janela morre e sobra só o ícone.
+- Não chamar o WebView2 nem mudar a janela dentro dos avisos dele: usar `NaTela(...)`.
+- Escondida há 30 min, a página é descartada; volta ao abrir.
+
+## Volta automática
+
+Antes de instalar, o programa é copiado para `%LOCALAPPDATA%\Covil\anterior` e a cópia roda como `--vigia`. A versão nova grava o próprio número em `saude.txt` quando a página manda `pronta`. Sem isso em 2 min, o vigia devolve os arquivos e marca `atualizacao_ruim` no config (não é tentada de novo).
+Toda versão nova PRECISA mandar `pronta`, senão ela mesma se desfaz.
+
+## Versões
+
+- Ramos: `trabalho` monta e testa; `main` monta, testa e publica; `dados` guarda só os preços da Loja.
+- `versao.txt` tem a versão base. Envio para `main`: se `vX.Y.Z` (do versao.txt) ainda não existe na página de downloads, publica; senão gera `X.Y.Z-dev.N` (só artifact). Publicar = subir o versao.txt e escrever `docs/versoes/X.Y.Z.md`.
+- A atualização lê `api.github.com/repos/Gabriel-Surdin/covil-versoes/releases/latest`.
+
+## Página ↔ app
+
+- Página manda `chrome.webview.postMessage({tipo})`: `pronta`, `ajuste {chave, valor}`, `procurar-atualizacao`, `instalar-atualizacao`, `abrir-pasta-dados`, `janela-minimizar`, `janela-tamanho`, `janela-fechar`, `janela-borda`.
+- App manda: `app {versao, voltou}`, `ajustes {visual, cor, fechar, atualizar, iniciar}`, `atualizacao {estado, versao, ultima}`, `janela {max}`, `foco {ativo}`, `ir {tela}`.
+- Estados da atualização: `nunca`, `conferindo`, `em-dia`, `baixando`, `pronta`, `sem-acesso`.
+- Navegação travada em `https://covil.app/`; links externos abrem no navegador padrão. Mensagens de outra origem são ignoradas.
+- Ferramentas de desenvolvedor: criar `%LOCALAPPDATA%\Covil\dev.txt`.
+
+## Validação
+
+- Aqui na nuvem o NuGet é bloqueado: quem compila de verdade é o GitHub Actions (`windows-2022`). Conferir o resultado do build antes de dizer que está pronto.
+- JS: `node --check`.
+- Teste de verdade: `tests/fumaca.ps1` roda no GitHub Actions (instala, janela, atualiza para uma boa, para uma quebrada, desinstala). As fotos saem no registro em linhas `FOTO=` (base64), porque o espaço de artifacts do GitHub vive cheio.
+- Página: `node --test tests/*.test.cjs`.
+
+## Steam (0.3.0)
+
+- `Lojas/Steam.cs` lê só arquivos locais (loginusers, libraryfolders, appmanifest, localconfig, `RunningAppID` no registro) e age por `steam://`. Sem chave.
+- `Lojas/SteamCatalogo.cs`: nomes e imagens pelo catálogo público da loja (lotes de 100), em `catalogo.json` e `imagens\steam`.
+- `Lojas/SteamConta.cs`: login na página oficial, num WebView2 separado (`lojas\steam`). Lê só a lista de jogos da conta; nunca copiar nem registrar o token.
+- `Biblioteca.cs`: junta tudo, confere a cada 2,5 s. Listas da pessoa em `listas.json`.
+- Mensagens novas: página manda `jogo {acao, id}` e `listas`; app manda `biblioteca`, `downloads`, `rodando`, `avisar`, `nao-fechou`.
+- Pausar e cancelar download só dá na própria Steam; o botão abre a tela dela.
+- O teste usa uma Steam de mentira (`C:\SteamTeste`). Login de verdade, jogar, instalar e progresso real só se confirmam no PC do dono.
+- O histórico (`localconfig.vdf`) inclui reembolsados e emprestados: serve só para horas e última vez, nunca para pôr jogo na lista (corrigido na 0.3.1).
+
+## Uso (0.3.2)
+
+- `interface/troca.js`: a página muda só o que mudou. Nunca usar `innerHTML` para atualizar a tela que está aberta; item de lista leva `data-k`.
+- Cada tela lembra o ponto da rolagem (`lugar`), e a volta guarda filtro, ponto e item.
+- Ação que demora entra em `DEMORA` (biblioteca.js); o app responde com `fim {acao}`.
+- `node tests/uso.cjs` usa o app como uma pessoa e barra a publicação se algo falhar. Tela ou botão novo entra nele junto.
+- Tela que ainda não funciona não aparece no menu.
+
+## Lojas diretas e GOG (0.4.0)
+
+- `Lojas/LojaDireta.cs`: molde para lojas que o Covil atende sem o programa delas. `Lojas/Gog.cs` é a primeira. `Baixador.cs`: fila única (`downloads.json`). `BibliotecaDiretas.cs`: liga tudo à página e conta horas (`tempos.json`).
+- Acesso da GOG em `gog.acesso`, protegido pelo Windows (DPAPI). Nunca registrar endereço de login nem código.
+- O instalador oficial é conferido pelo MD5 da GOG e roda quieto; o Windows pode pedir permissão.
+- Pasta padrão: `Jogos` no disco com mais espaço. Parciais em `.covil-baixando`.
+- Teste: `tests/gog-falsa.cjs` + um joguinho feito na hora. Só vale com `dev.txt` e `gog-teste.txt` apontando para 127.0.0.1.
+- Mensagens novas: app manda `info`; `downloads` traz `nosso`, `estado` e `erro`; `biblioteca` traz `lojas`.
+
+## Epic, Prime, Ubisoft, EA, Xbox e Grátis (0.5.0)
+
+- Epic = `legendary`, Prime = `nile`: programas GPL-3 montados no build a partir do commit fixo (com `uv.lock`), em `ferramentas\`. Trocar de versão: mudar o commit e a chave do cache no `build.yml`.
+- Eles terminam com sucesso mesmo quando falham: o Covil só acredita no `installed.json`. A saída pode ter dados da conta; nunca registrar inteira.
+- Contas em `%LOCALAPPDATA%\Covil\epic` e `\prime`. Sair da conta não apaga `installed.json`.
+- Atualização de jogo não tem cancelar (deixaria pela metade), só pausar.
+- `Programas.cs`: Ubisoft lê o cache do Ubisoft Connect (biblioteca inteira); EA e Xbox só os instalados.
+- `Artes.cs`: capa pela loja da Steam quando o nome é idêntico. `Gratis.cs`: Epic + GamerPower (exige citar o site).
+- Jogo repetido: `juntar` em comum.js; a escolha fica em `listas.json` > `versoes`.
+- Testes de mentira: `tests/gog-falsa.cjs` (servidor), `ferramenta-falsa.cs`, `ubisoft-falsa.cjs`; só valem com `dev.txt`.
+
+## Rolagem e ordem (0.5.1)
+
+- Capa é guardada com até 360 px de largura (`Encolher`). Na grade: nada de `filter` em foto, nada de animação, e o mouse não levanta a capa enquanto rola (`.rolando`); nunca usar `pointer-events: none` ali, porque perde o clique.
+- A ordem da Biblioteca é o ajuste `ordem` (config.json), não faz parte do filtro nem da volta.
+
+## Loja, saves, página do jogo e ponte (0.6.0)
+
+- **Preços:** `coletor/coletor.mjs` pergunta ao IsThereAnyDeal (segredo `ITAD_KEY` do GitHub) e publica arquivos prontos no ramo `dados` do `covil-versoes`; `Precos.cs` baixa. A chave nunca vai no app. Sem arquivos publicados, a Loja não aparece no menu.
+- **Desejos:** `desejos.json`; os da Steam vêm da lista que a conta já traz (`rgWishlist`). Avisa uma vez por preço.
+- **Saves:** `Saves.cs`. Onde cada jogo salva: `saves.json.gz`, gerado por `docs/saves/gerar.py` do ludusavi-manifest (MIT). Um .zip por versão na pasta escolhida; caminhos com apelido. Ao voltar, só escreve em lugar que a lista diz ser daquele jogo, e guarda o atual antes. Saves no registro do Windows ficam de fora.
+- **Ponte:** `Ponte.cs` + `docs/PONTE-ILHOTA.md`. Mudar o contrato só acrescentando campos.
+- **Testes:** `tests/real.cjs` mexe na página dentro do app aberto (porta de depuração ligada só pelo teste).
+- Enter em janelinha: sempre `preventDefault`, senão o Enter clica de novo no botão que a abriu.
+
