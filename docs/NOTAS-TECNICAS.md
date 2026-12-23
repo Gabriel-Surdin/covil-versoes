@@ -106,3 +106,12 @@ Toda versão nova PRECISA mandar `pronta`, senão ela mesma se desfaz.
 - **Testes:** `tests/real.cjs` mexe na página dentro do app aberto (porta de depuração ligada só pelo teste).
 - Enter em janelinha: sempre `preventDefault`, senão o Enter clica de novo no botão que a abriu.
 
+
+## Loja nova e topo da janela (0.7.0)
+
+- O índice de preços ganhou colunas no fim (foto, estilos, nota, votos, dia do lançamento, marcas) e as listas `estilos` e `vendidos`. Coluna nova sempre no fim: versões antigas ignoram.
+- `Precos.Renovar()` junta pedidos seguidos e monta a vitrine fora da linha da janela; mensagem igual à anterior não é enviada. As sugestões são calculadas no PC da pessoa (estilos dos jogos mais jogados) e nada sai dele.
+- Desejo sem oferta na lista usa o id `app:<número da Steam>` e vira o id normal quando ganha preço.
+- Peso: a troca de cor da janela anima só a camada `.tinta`. Animar `--mc1..3` no `.cv` recalculava a tela inteira. `tests/peso.cjs` mede.
+- Topo: `app-region: drag` não deixava mover maximizada nem dar dois cliques. A página avisa (`janela-mover`, `janela-tamanho`) e `Janela.Arrastar` entrega o movimento ao Windows.
+- No WebView2, botão com `flex` em coluna não estica o conteúdo: dar `width: 100%`.
