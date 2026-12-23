@@ -152,7 +152,8 @@ sealed partial class Biblioteca
             });
             ordem.Add(j.Id); cartoes.Add(new Cartao("steam:" + j.Id, nome, "steam", j.Inst?.Pronto == true, j.Minutos, j.Ultima, SteamCatalogo.Caminho(j.Id, false)));
         }
-        MandarDiretas(l); meus = (jogos.Keys.ToHashSet(), cartoes.Select(c => c.Nome).ToHashSet());
+        MandarDiretas(l); var tinha = meus; meus = (jogos.Keys.ToHashSet(), cartoes.Select(c => c.Nome).ToHashSet());
+        if (!tinha.Apps.SetEquals(meus.Apps) || !tinha.Nomes.SetEquals(meus.Nomes)) precos.Renovar(); // a vitrine não oferece o que a pessoa já tem
         // a arte grande só dos que aparecem no Início; as outras vêm quando a página do jogo abre
         foreach (var id in ordem.OrderByDescending(i => jogos[i].Ultima).Take(8)) Imagem(id, true);
         janela.Enviar(new

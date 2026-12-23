@@ -97,6 +97,8 @@ sealed class Precos
         if (await SteamDetalhes.Buscar(s.SelectMany(x => x.Itens).Concat(desejos.Itens.Select(d => jogos.GetValueOrDefault(d.Id)).Where(j => j != null)).Select(j => j.App))) { Mandar(); await SteamDetalhes.Buscar((await Task.Run(Secoes)).SelectMany(x => x.Itens).Select(j => j.App)); Mandar(); }
     }
 
+    public void Renovar() { if (jogos.Count > 0) _ = Task.Run(async () => { try { await Vitrine(); } catch (Exception e) { Dados.Log("loja (vitrine): " + e.Message); } }); }
+
     public void Mandar()
     {
         var t = Meus();

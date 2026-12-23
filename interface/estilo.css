@@ -211,7 +211,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; user-s
 
 /* loja, página do jogo e saves */
 .cv button.oferta { text-align: left; } .cv button.oferta .larga { transition: transform .12s ease-out; } .cv .rola:not(.rolando) button.oferta:hover .larga, .cv .rola:not(.rolando) .oferta > button.larga:hover { transform: translateY(-4px); }
-.oferta .larga.vitrine { aspect-ratio: 460 / 215; } .oferta > button.larga { width: 100%; }
+.oferta .larga.vitrine { aspect-ratio: auto; flex: none; height: 0; padding-top: 46.74%; } /* no WebView2, aspect-ratio dentro de botão achata até sumir */ .oferta > button.larga { width: 100%; }
 .preco { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; } .preco b { font: 700 16px 'Space Grotesk', sans-serif; } .preco s { color: var(--fraco); font-size: 13px; } .preco i { font: 700 12.5px Inter, sans-serif; padding: 3px 7px; border-radius: 7px; background: var(--cor); color: var(--cor-txt); }
 .oferta > .preco { min-height: 24px; } .linha .preco { flex: none; }
 .heroi { min-height: calc(100% - 150px); display: flex; flex-direction: column; justify-content: flex-end; gap: 18px; padding: 0 0 30px 8px; max-width: 860px; }
