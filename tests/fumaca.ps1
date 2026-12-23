@@ -122,6 +122,7 @@ try {
   $ims = @(Get-ChildItem "$dados\imagens\steam"); Diz "imagens: $($ims.Name -join ' ')"; Exige (@($ims | Where-Object Name -like '*-capa.jpg').Count -eq 4) 'baixou as quatro capas, sem a do jogo devolvido'
   Add-Type -AssemblyName System.Drawing; $cp = [Drawing.Image]::FromFile("$dados\imagens\steam\620-capa.jpg"); Exige ($cp.Width -le 400) "a capa fica no tamanho da tela ($($cp.Width) x $($cp.Height))"; $cp.Dispose()
   Start-Sleep 4; Foto '5-inicio'
+  [void](Espera 'desejos da Steam: 2' $n 60); Tela 'Loja'; Start-Sleep 6; Foto '5b-loja-real'
   Tela 'Biblioteca'; Foto '6-biblioteca'; Acf 570 'Dota 2' 1049602 2000000000 1200000000; Start-Sleep 6; Tela 'Downloads'; Foto '7-downloads'
   $n = (Linhas).Count; Acf 570 'Dota 2' 4 0 0; Exige (Espera 'pronto: Dota 2' $n 20) 'avisou que o download terminou'; Foto '8-pronto'
   Roda $exe '--fechar'; Remove-Item "$dados\steam.json"; $n = (Linhas).Count; Start-Process $exe
