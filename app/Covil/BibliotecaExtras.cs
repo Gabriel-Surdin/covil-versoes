@@ -7,7 +7,7 @@ namespace Covil;
 sealed partial class Biblioteca
 {
     sealed record Cartao(string Id, string Nome, string Loja, bool Instalado, int Minutos, long Ultima, string Capa);
-    readonly List<Cartao> cartoes = new(); Precos precos; Ponte ponte; (HashSet<int> Apps, HashSet<string> Nomes) meus = (new(), new()); // cópia pronta: a Loja e o Grátis leem de outra linha
+    readonly List<Cartao> cartoes = new(); Precos precos; Ponte ponte; Precos.Meu meus = new(new(), new(), new()); HashSet<int> desejosVistos; // cópia pronta: a Loja e o Grátis leem de outra linha
     DateTime mudouEm; readonly Dictionary<string, string> capasDaPonte = new();
 
     public event Action<string, string, string> Aviso; // título, texto e a tela para onde leva
@@ -51,6 +51,7 @@ sealed partial class Biblioteca
         switch (acao)
         {
             case "loja-busca": _ = precos.Buscar(id); return true;
+            case "loja-lista": _ = precos.Listar(id, (string)m["ordem"] ?? "", (bool?)m["promo"] ?? false, (int?)m["n"] ?? 48); return true;
             case "loja-conferir": _ = precos.Conferir(true); return true;
             case "produto": _ = precos.Produto(id); return true;
             case "comprar": precos.Comprar(id, (string)m["loja"], (string)m["onde"] == "app"); return true;

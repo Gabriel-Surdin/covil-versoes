@@ -19,7 +19,7 @@ http.createServer((q, r) => {
   // Preços da Loja, no formato do coletor
   if (p.startsWith('/raw.githubusercontent.com/')) {
     const zlib = require('zlib'), id = (n) => '018d937f-0000-7000-8000-0000000000' + String(n).padStart(2, '0'), J = [[620, 'Portal 2'], [413150, 'Stardew Valley'], [367520, 'Hollow Knight'], [1145360, 'Hades'], [504230, 'Celeste'], [268910, 'Cuphead'], [391540, 'Undertale'], [105600, 'Terraria']];
-    const o = p.endsWith('indice.json.gz') ? { v: 1, quando: new Date().toISOString(), lojas: { 61: 'Steam', 50: 'Nuuvem' }, jogos: J.map(([a, n], i) => [id(i), a, n, 0, 1249, 2499, 50, 50, 1249, 1249, 1400, i + 1, 0]) } : Object.fromEntries(J.map((x, i) => [id(i), [[50, 1249, 2499, 50, 'https://isthereanydeal.com/a', '', 0], [61, 2499, 2499, 0, 'https://isthereanydeal.com/b', '', 0]]]).filter(([k]) => k.endsWith(p.split('/').pop().slice(0, 2))));
+    const o = p.endsWith('indice.json.gz') ? { v: 1, quando: new Date().toISOString(), lojas: { 61: 'Steam', 50: 'Nuuvem' }, estilos: { 19: 'Ação', 122: 'RPG', 1695: 'Mundo Aberto' }, vendidos: J.map((x, i) => id(i)), jogos: J.map(([a, n], i) => [id(i), a, n, 0, 1249, 2499, 50, 50, 1249, 1249, 1400, i + 1, 0, '', [19, 122, 1695], 95, 5000, Math.floor(Date.now() / 864e5) - 30, 0]) } : Object.fromEntries(J.map((x, i) => [id(i), [[50, 1249, 2499, 50, 'https://isthereanydeal.com/a', '', 0], [61, 2499, 2499, 0, 'https://isthereanydeal.com/b', '', 0]]]).filter(([k]) => k.endsWith(p.split('/').pop().slice(0, 2))));
     r.writeHead(200, { etag: '"a1"' }); return r.end(q.method === 'HEAD' ? undefined : zlib.gzipSync(JSON.stringify(o)));
   }
   // Epic: login que mostra o código no texto da página; promoções grátis. Amazon: login que devolve o código no endereço

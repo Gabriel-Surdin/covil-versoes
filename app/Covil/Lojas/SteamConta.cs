@@ -29,7 +29,7 @@ static class SteamConta
             if (!File.Exists(Arquivo) || JsonNode.Parse(File.ReadAllText(Arquivo)) is not JsonObject o) return;
             Donos = (o["donos"] as JsonArray)?.Select(x => (int)x).ToHashSet() ?? new();
             Desejos = (o["desejos"] as JsonArray)?.Select(x => (int)x).ToHashSet() ?? new();
-            Conectada = Donos.Count > 0; Quando = (DateTime?)o["quando"]; PrecisaEntrar = (bool?)o["entrar"] ?? false;
+            Conectada = Donos.Count > 0; Quando = (DateTime?)o["quando"]; PrecisaEntrar = (bool?)o["entrar"] ?? false; if (o["desejos"] == null) Quando = null; // guardado antes de existir a lista de desejos: confere a conta de novo já
         }
         catch (Exception e) { Dados.Log("conta steam: " + e.Message); }
     }

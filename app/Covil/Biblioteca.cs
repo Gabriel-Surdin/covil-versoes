@@ -42,7 +42,7 @@ sealed partial class Biblioteca
             comecou = true; relogio.Start(); _ = precos.Conferir(); _ = Task.Run(SteamCatalogo.EncolherAntigas); _ = Ler(); foreach (var d in diretas) if (d.Conectada && !(DateTime.Now - d.Quando < TimeSpan.FromHours(6))) _ = Sincronizar(d);
         }
         else Mandar();
-        MandarNuvens(); precos.Mandar();
+        MandarNuvens(); precos.PaginaPronta();
     }
 
     // De 6 em 6 horas pergunta de novo à Steam o que a conta tem (compra e reembolso mudam a lista)
@@ -152,8 +152,9 @@ sealed partial class Biblioteca
             });
             ordem.Add(j.Id); cartoes.Add(new Cartao("steam:" + j.Id, nome, "steam", j.Inst?.Pronto == true, j.Minutos, j.Ultima, SteamCatalogo.Caminho(j.Id, false)));
         }
-        MandarDiretas(l); var tinha = meus; meus = (jogos.Keys.ToHashSet(), cartoes.Select(c => c.Nome).ToHashSet());
-        if (!tinha.Apps.SetEquals(meus.Apps) || !tinha.Nomes.SetEquals(meus.Nomes)) precos.Renovar(); // a vitrine não oferece o que a pessoa já tem
+        MandarDiretas(l); var tinha = meus; meus = new(jogos.Keys.ToHashSet(), cartoes.Select(c => c.Nome).ToHashSet(), cartoes.Select(c => (Numero(c.Id), c.Nome, c.Minutos, c.Ultima)).ToList());
+        if (!ReferenceEquals(desejosVistos, SteamConta.Desejos)) { desejosVistos = SteamConta.Desejos; precos.ContaMudou(); }
+        else if (!tinha.Apps.SetEquals(meus.Apps) || !tinha.Nomes.SetEquals(meus.Nomes)) precos.Renovar(); // a vitrine não oferece o que a pessoa já tem
         // a arte grande só dos que aparecem no Início; as outras vêm quando a página do jogo abre
         foreach (var id in ordem.OrderByDescending(i => jogos[i].Ultima).Take(8)) Imagem(id, true);
         janela.Enviar(new

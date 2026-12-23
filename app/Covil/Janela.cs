@@ -32,6 +32,8 @@ sealed class Janela : Form
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] static extern int GetSystemMetricsForDpi(int i, uint dpi);
     [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int tecla);
+    [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
 
     public Janela(Contexto contexto)
     {
@@ -72,7 +74,6 @@ sealed class Janela : Form
             w.Settings.IsZoomControlEnabled = false;
             w.Settings.IsPasswordAutosaveEnabled = false;
             w.Settings.IsGeneralAutofillEnabled = false;
-            w.Settings.IsNonClientRegionSupportEnabled = true; // o topo da página arrasta a janela (app-region: drag)
             w.SetVirtualHostNameToFolderMapping("covil.app", Dados.Interface, CoreWebView2HostResourceAccessKind.DenyCors);
             Directory.CreateDirectory(Dados.PastaImagens);
             w.SetVirtualHostNameToFolderMapping("imagens.covil.app", Dados.PastaImagens, CoreWebView2HostResourceAccessKind.Allow); // Allow: a página lê a cor da arte
@@ -150,11 +151,27 @@ sealed class Janela : Form
             // NaTela: fora do aviso do WebView2, que não aceita ser chamado de volta lá de dentro
             case "janela-minimizar": NaTela(() => WindowState = FormWindowState.Minimized); break;
             case "janela-tamanho": NaTela(() => WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized); break;
+            case "janela-mover": NaTela(Arrastar); break;
             case "janela-fechar": NaTela(Close); break;
             case "janela-borda": // puxar pela borda de cima, que a página cobre
                 NaTela(() => { if (WindowState == FormWindowState.Normal) { ReleaseCapture(); SendMessage(Handle, 0xA1, 12, IntPtr.Zero); } });
                 break;
         }
+    }
+
+    // A pessoa segurou o topo da página e puxou: o Windows assume o movimento (encaixar nas bordas, outro monitor).
+    // Maximizada, a janela volta ao tamanho normal embaixo do mouse, como em qualquer programa.
+    void Arrastar()
+    {
+        if ((GetAsyncKeyState(GetSystemMetrics(23) != 0 ? 2 : 1) & 0x8000) == 0) return; // já soltou
+        var c = Cursor.Position;
+        if (WindowState == FormWindowState.Maximized)
+        {
+            var antes = Bounds; double onde = Math.Clamp((c.X - antes.X) / (double)Math.Max(1, antes.Width), 0, 1); int alto = Math.Clamp(c.Y - Math.Max(antes.Y, Screen.FromHandle(Handle).WorkingArea.Y), 4, 50 * DeviceDpi / 96);
+            WindowState = FormWindowState.Normal;
+            SetWindowPos(Handle, IntPtr.Zero, c.X - (int)(onde * Width), c.Y - alto, 0, 0, 0x15); // muda só o lugar
+        }
+        ReleaseCapture(); SendMessage(Handle, 0xA1, 2, (IntPtr)((c.Y << 16) | (c.X & 0xFFFF)));
     }
 
     // Conta uma vez só que a atualização falhou e a versão anterior voltou

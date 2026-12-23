@@ -14,7 +14,8 @@ namespace Covil;
 
 sealed class Precos
 {
-    sealed class Jogo { public string Id; public int App; public string Nome; public string Chave; public bool Extra; public int Preco, Normal, Corte, Minimo, Ano, Tres, Pop; public string Loja; public DateTime? Ate; }
+    sealed class Jogo { public string Id; public int App; public string Nome; public string Chave; public bool Extra; public int Preco, Normal, Corte, Minimo, Ano, Tres, Pop, Nota, Votos, Dia; public string Loja, Foto = ""; public int[] Estilos = Array.Empty<int>(); public bool Adulto, Breve, SemPreco; public DateTime? Ate; }
+    public sealed record Meu(HashSet<int> Apps, HashSet<string> Nomes, List<(int App, string Nome, int Minutos, long Ultima)> Jogados);
     sealed class Desejo { public string Id { get; set; } = ""; public int App { get; set; } public string Nome { get; set; } = ""; public int Alvo { get; set; } public DateTime Desde { get; set; } public int Avisado { get; set; } public bool DaSteam { get; set; } }
     sealed class Lista { public List<Desejo> Itens { get; set; } = new(); public HashSet<int> Fora { get; set; } = new(); }
 
@@ -22,12 +23,13 @@ sealed class Precos
     static string End(string f) => LojaDireta.End("raw.githubusercontent.com", "/Gabriel-Surdin/covil-versoes/dados/" + f);
     static readonly HttpClient http = new(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All }) { Timeout = TimeSpan.FromSeconds(60) };
 
-    readonly Action<object> enviar; readonly Func<(HashSet<int> Apps, HashSet<string> Nomes)> tenho; readonly Action<string, string> avisar;
+    readonly Action<object> enviar; readonly Func<Meu> tenho; readonly Action<string, string> avisar;
     Dictionary<string, Jogo> jogos = new(); Dictionary<int, Jogo> porApp = new(); Dictionary<string, Jogo> porNome = new(); Dictionary<string, string> lojas = new();
     readonly Dictionary<string, (DateTime Quando, JsonObject Dados)> fatias = new(); Dictionary<string, List<(string Loja, string Url)>> links = new();
-    Lista desejos = new(); DateTime quando, conferido; string etiqueta = ""; bool conferindo;
+    Dictionary<int, string> estilos = new(); Dictionary<int, double> raro = new(); List<string> vendidos = new();
+    readonly object trava = new(); Lista desejos = new(); DateTime quando, conferido; string etiqueta = ""; bool conferindo;
 
-    public Precos(Action<object> enviar, Func<(HashSet<int>, HashSet<string>)> tenho, Action<string, string> avisar)
+    public Precos(Action<object> enviar, Func<Meu> tenho, Action<string, string> avisar)
     {
         this.enviar = enviar; this.tenho = tenho; this.avisar = avisar;
         try { if (File.Exists(ArquivoDesejos)) desejos = JsonSerializer.Deserialize<Lista>(File.ReadAllText(ArquivoDesejos)) ?? new(); } catch (Exception e) { Dados.Log("desejos: " + e.Message); }
@@ -44,7 +46,10 @@ sealed class Precos
         {
             if (n is not JsonArray a || a.Count < 13) continue; int I(int i) => (int?)a[i] ?? 0; string id = (string)a[0], nome = (string)a[2]; if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(nome) || !Regex.IsMatch(id, "^[0-9a-f-]{8,40}$")) continue;
             l[id] = new Jogo { Id = id, App = I(1), Nome = nome, Chave = Chave(nome), Extra = I(3) == 1, Preco = I(4), Normal = I(5), Corte = I(6), Loja = lojas.GetValueOrDefault(I(7).ToString(), ""), Minimo = I(8), Ano = I(9), Tres = I(10), Pop = I(11), Ate = I(12) > 0 ? DateTimeOffset.FromUnixTimeSeconds(I(12)).UtcDateTime : null };
+            if (a.Count >= 19) { var j = l[id]; j.Foto = (string)a[13] ?? ""; j.Estilos = (a[14] as JsonArray ?? new()).Select(x => (int)x).ToArray(); j.Nota = I(15); j.Votos = I(16); j.Dia = I(17); j.Adulto = (I(18) & 1) != 0; j.Breve = (I(18) & 2) != 0; }
         }
+        estilos = (o["estilos"] as JsonObject ?? new()).Where(x => int.TryParse(x.Key, out _)).ToDictionary(x => int.Parse(x.Key), x => (string)x.Value ?? ""); vendidos = (o["vendidos"] as JsonArray ?? new()).Select(x => (string)x).ToList();
+        raro = l.Values.SelectMany(j => j.Estilos).GroupBy(x => x).ToDictionary(g => g.Key, g => Math.Log((l.Count + 1.0) / g.Count())); // estilo que quase todo jogo tem diz pouco sobre o gosto
         jogos = l; porApp = new(); porNome = new(); quando = (DateTime?)o["quando"] ?? default;
         foreach (var j in l.Values.OrderBy(j => j.Extra).ThenBy(j => j.Pop)) { if (j.App > 0) porApp.TryAdd(j.App, j); porNome.TryAdd(j.Chave, j); }
     }
@@ -66,75 +71,150 @@ sealed class Precos
                 string t = await Baixar("indice.json.gz"); await Task.Run(() => Ler(t)); etiqueta = tag; lock (fatias) fatias.Clear();
                 File.WriteAllText(Arquivo + ".tmp", t); File.Move(Arquivo + ".tmp", Arquivo, true); Dados.Log("loja: " + jogos.Count + " jogos com preço");
             }
-            DesejosDaSteam(); AvisarPrecos(); await Vitrine();
+            await Task.Run(() => { DesejosDaSteam(); AvisarPrecos(); }); Renovar();
         }
-        catch (Exception e) { Dados.Log("loja: " + e.Message); Mandar(); }
+        catch (Exception e) { Dados.Log("loja: " + e.Message); Renovar(); }
         finally { conferindo = false; }
     }
 
     // ---- vitrine ----
     static string Selo(int preco, int normal, int minimo) => preco <= 0 ? "" : minimo > 0 && preco <= minimo ? "minimo" : minimo > 0 && preco <= minimo * 1.1 ? "otimo" : normal > 0 && preco <= normal * .6 ? "bom" : "esperar";
-    object Item(Jogo j, (HashSet<int> Apps, HashSet<string> Nomes) t)
+    string FotoDe(Jogo j) => j.Foto != "" ? SteamDetalhes.Imagens + "steam/apps/" + j.App + "/" + j.Foto : j.App > 0 ? SteamDetalhes.De(j.App)?.Imagem ?? "" : "";
+    object Item(Jogo j, Meu t, Dictionary<string, Desejo> d, string porque = "", string larga = "")
     {
-        var d = j.App > 0 ? SteamDetalhes.De(j.App) : null; var q = desejos.Itens.FirstOrDefault(x => x.Id == j.Id);
-        return new { id = j.Id, nome = j.Nome, preco = j.Preco, normal = j.Normal, corte = j.Corte, loja = j.Loja, selo = Selo(j.Preco, j.Normal, j.Minimo), ate = j.Ate, tenho = Tem(j, t), desejo = q != null, alvo = q?.Alvo ?? 0, imagem = d?.Imagem ?? "" };
+        var q = d.GetValueOrDefault(j.Id);
+        return new { id = j.Id, nome = j.Nome, preco = j.Preco, normal = j.Normal, corte = j.Corte, loja = j.Loja, selo = Selo(j.Preco, j.Normal, j.Minimo), ate = j.Ate, tenho = Tem(j, t), desejo = q != null, alvo = q?.Alvo ?? 0, imagem = FotoDe(j), larga, porque, semPreco = j.SemPreco, breve = j.Breve, estilos = j.Estilos.Take(3).Select(x => estilos.GetValueOrDefault(x, "")).Where(x => x != "") };
     }
-    static bool Tem(Jogo j, (HashSet<int> Apps, HashSet<string> Nomes) t) => j.App > 0 && t.Apps.Contains(j.App) || t.Nomes.Contains(j.Chave);
-    (HashSet<int> Apps, HashSet<string> Nomes) Meus() { var (a, n) = tenho(); return (a, n.Select(Chave).ToHashSet()); }
+    static bool Tem(Jogo j, Meu t) => j.App > 0 && t.Apps.Contains(j.App) || t.Nomes.Contains(j.Chave);
+    Meu Meus() { var m = tenho(); return m with { Nomes = m.Nomes.Select(Chave).ToHashSet() }; }
+    Dictionary<string, Desejo> Quero() { lock (trava) return desejos.Itens.GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.First()); }
 
-    List<(string Nome, List<Jogo> Itens)> Secoes()
+    // Jogo que está nos desejos mas não tem oferta na lista (não lançou, saiu de venda): vale o que a Steam diz
+    Jogo Pegar(string id)
     {
-        var t = Meus(); var usados = new HashSet<string>(); bool Vale(Jogo j) => !j.Extra && j.Preco > 0 && j.Corte >= 20 && !Tem(j, t) && !(j.App > 0 && SteamDetalhes.De(j.App) is { } d && (d.Adulto || d.Votos >= 300 && d.Nota < 70)); var bons = jogos.Values.Where(Vale).OrderBy(j => j.Pop).ToList();
-        var r = new List<(string, List<Jogo>)>(); void S(string nome, IEnumerable<Jogo> l) { var x = l.Where(j => !usados.Contains(j.Id)).Take(18).ToList(); if (x.Count < 4) return; foreach (var j in x) usados.Add(j.Id); r.Add((nome, x)); }
-        S("Menor preço da história", bons.Where(j => j.Minimo > 0 && j.Preco <= j.Minimo)); S("Mais queridos em promoção", bons); S("Até R$ 20", bons.Where(j => j.Preco <= 2000)); S("75% de desconto ou mais", bons.Where(j => j.Corte >= 75));
-        S("Acaba logo", bons.Where(j => j.Ate > DateTime.UtcNow && j.Ate < DateTime.UtcNow.AddHours(48)).OrderBy(j => j.Ate));
-        return r;
-    }
-
-    async Task Vitrine()
-    {
-        Mandar(); var s = await Task.Run(Secoes); // mostra já; as imagens e as notas chegam em seguida e podem trocar um ou outro jogo
-        if (await SteamDetalhes.Buscar(s.SelectMany(x => x.Itens).Concat(desejos.Itens.Select(d => jogos.GetValueOrDefault(d.Id)).Where(j => j != null)).Select(j => j.App))) { Mandar(); await SteamDetalhes.Buscar((await Task.Run(Secoes)).SelectMany(x => x.Itens).Select(j => j.App)); Mandar(); }
+        if (jogos.TryGetValue(id ?? "", out var j)) return j;
+        if (id == null || !id.StartsWith("app:") || !int.TryParse(id[4..], out int app)) return null; if (porApp.TryGetValue(app, out j)) return j;
+        var d = SteamDetalhes.De(app); if (d == null || d.Nome == "") return null;
+        return new Jogo { Id = id, App = app, Nome = d.Nome, Chave = Chave(d.Nome), Preco = Math.Max(0, d.Preco), Normal = d.Normal, Corte = d.Preco >= 0 && d.Normal > d.Preco ? (int)Math.Round(100 - 100.0 * d.Preco / d.Normal) : 0, Loja = "Steam", SemPreco = d.Preco < 0, Breve = d.Breve, Adulto = d.Adulto };
     }
 
-    public void Renovar() { if (jogos.Count > 0) _ = Task.Run(async () => { try { await Vitrine(); } catch (Exception e) { Dados.Log("loja (vitrine): " + e.Message); } }); }
-
-    public void Mandar()
+    double Peso(int[] e, int i) => raro.GetValueOrDefault(e[i]) * (1 - i * .09);
+    // O que a pessoa gosta: os estilos dos jogos que ela mais jogou. Fica só neste PC
+    Dictionary<int, double> Gosto(Meu t)
     {
-        var t = Meus();
-        enviar(new
+        var g = new Dictionary<int, double>();
+        foreach (var m in t.Jogados.Where(m => m.Minutos >= 60).OrderByDescending(m => m.Minutos).Take(25)) if (DoMeu(m.App, m.Nome) is { } j) { double p = Math.Log(1 + m.Minutos / 60.0); for (int i = 0; i < j.Estilos.Length; i++) g[j.Estilos[i]] = g.GetValueOrDefault(j.Estilos[i]) + p * (1 - i * .09); }
+        double n = Math.Sqrt(g.Sum(x => x.Value * x.Value)); return n > 0 ? g.ToDictionary(x => x.Key, x => x.Value / n) : g;
+    }
+    Jogo DoMeu(int app, string nome) => (app > 0 ? porApp.GetValueOrDefault(app) : null) ?? porNome.GetValueOrDefault(Chave(nome));
+    double Combina(Jogo j, Dictionary<int, double> g) { double s = 0, n = 0; for (int i = 0; i < j.Estilos.Length; i++) { double p = Peso(j.Estilos, i); n += p * p; s += p * g.GetValueOrDefault(j.Estilos[i]); } return n > 0 ? s / Math.Sqrt(n) : 0; }
+
+    static bool Bom(Jogo j) => j.Votos == 0 || j.Votos >= 300 && j.Nota >= 70; // sem ficha ainda, não dá para julgar
+    bool Serve(Jogo j, Meu t) => !j.Extra && !j.Adulto && !j.Breve && j.Preco > 0 && !Tem(j, t);
+    IEnumerable<Jogo> DaLista(string chave, Meu t)
+    {
+        var todos = jogos.Values.Where(j => Serve(j, t)); int hoje = (int)(DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 86400);
+        if (chave == "vendidos") return vendidos.Select(x => jogos.GetValueOrDefault(x)).Where(j => j != null && Serve(j, t));
+        if (chave == "novidades") return todos.Where(j => j.Dia > hoje - 180 && j.Dia <= hoje && j.Votos >= 100 && j.Nota >= 70).OrderByDescending(j => j.Votos / (20.0 + hoje - j.Dia));
+        if (chave == "minimo") return todos.Where(j => Bom(j) && j.Corte >= 20 && j.Minimo > 0 && j.Preco <= j.Minimo).OrderBy(j => j.Pop);
+        if (chave.StartsWith("estilo:") && int.TryParse(chave[7..], out int e)) return todos.Where(j => Bom(j) && Array.IndexOf(j.Estilos, e) is >= 0 and < 5).OrderBy(j => j.Pop);
+        if (chave.StartsWith("preco:") && int.TryParse(chave[6..], out int m)) return todos.Where(j => Bom(j) && j.Preco <= m * 100).OrderBy(j => j.Pop);
+        return todos.Where(j => Bom(j) && j.Corte >= 20).OrderBy(j => j.Pop);
+    }
+
+    public Task Listar(string chave, string ordem, bool promo, int quantos) => Task.Run(() =>
+    {
+        try
         {
-            tipo = "loja", tem = jogos.Count > 0, quando = quando == default ? (DateTime?)null : quando, steam = Steam.Pasta != "",
-            secoes = Secoes().Select(s => new { nome = s.Nome, itens = s.Itens.Select(j => Item(j, t)).ToList() }).ToList(),
-            desejos = desejos.Itens.Where(d => jogos.ContainsKey(d.Id)).Select(d => jogos[d.Id]).Where(j => !Tem(j, t)).OrderByDescending(j => j.Minimo > 0 && j.Preco <= j.Minimo).ThenByDescending(j => j.Corte).Select(j => Item(j, t)).ToList()
+            var t = Meus(); var q = Quero(); var l = DaLista(chave ?? "", t); if (promo) l = l.Where(j => j.Corte > 0);
+            if (ordem == "gosto") { var g = Gosto(t); l = l.OrderByDescending(j => Combina(j, g)); }
+            else l = ordem switch { "barato" => l.OrderBy(j => j.Preco), "desconto" => l.OrderByDescending(j => j.Corte), "nota" => l.OrderByDescending(j => j.Nota * Math.Log10(j.Votos + 10)), "novos" => l.OrderByDescending(j => j.Dia), "nome" => l.OrderBy(j => j.Nome, StringComparer.CurrentCultureIgnoreCase), _ => l };
+            var r = l.ToList(); enviar(new { tipo = "loja-lista", chave, ordem, promo, total = r.Count, itens = r.Take(Math.Clamp(quantos, 12, 600)).Select(j => Item(j, t, q)).ToList() });
+        }
+        catch (Exception e) { Dados.Log("loja (lista): " + e.Message); }
+    });
+
+    // Muitos pedidos seguidos (a biblioteca vai chegando aos poucos) viram uma montagem só, longe da linha da janela
+    int pedidos; bool montando; string ultima = "";
+    public void Renovar()
+    {
+        lock (trava) { pedidos++; if (montando) return; montando = true; }
+        _ = Task.Run(async () =>
+        {
+            for (int visto = -1; ;)
+            {
+                lock (trava) { if (visto == pedidos) { montando = false; return; } visto = pedidos; }
+                await Task.Delay(400); lock (trava) if (visto != pedidos) continue;
+                try { await Montar(); } catch (Exception e) { Dados.Log("loja (vitrine): " + e.Message); }
+            }
         });
     }
+
+    async Task Montar()
+    {
+        var t = Meus(); var g = Gosto(t); var usados = new HashSet<string>(); List<Jogo> Usa(IEnumerable<Jogo> l, int n) { var x = l.Where(j => !usados.Contains(j.Id)).Take(n).ToList(); foreach (var j in x) usados.Add(j.Id); return x; }
+        var ofertas = DaLista("ofertas", t).ToList();
+        // em cima: o que combina com a pessoa e está em promoção; sem histórico de jogo, os mais queridos
+        var destaque = Usa(g.Count == 0 ? ofertas : ofertas.Where(j => j.Votos >= 1000 && j.Nota >= 80).OrderByDescending(j => Combina(j, g) * (1 + j.Corte / 250.0) * (1 + Math.Log10(j.Votos + 10) / 12)), 5);
+        string Porque(Jogo j) { var x = j.Estilos.Where(e => g.ContainsKey(e) && raro.GetValueOrDefault(e) > 1.2).OrderByDescending(e => g[e] * raro.GetValueOrDefault(e)).Take(2).Select(e => estilos.GetValueOrDefault(e, "")).Where(n => n != "").ToList(); return x.Count == 0 ? "" : "Porque você joga " + string.Join(" e ", x); }
+        var parecidos = new List<(string Jogo, List<Jogo> Itens)>(); var base_ = jogos.Values.Where(j => Serve(j, t) && j.Votos >= 500 && j.Nota >= 75).ToList();
+        foreach (var m in t.Jogados.Where(m => m.Ultima > 0 && m.Minutos >= 30).OrderByDescending(m => m.Ultima))
+        {
+            if (parecidos.Count == 3) break; if (DoMeu(m.App, m.Nome) is not { Estilos.Length: >= 3 } j || parecidos.Any(p => p.Jogo == m.Nome)) continue;
+            double n = Math.Sqrt(j.Estilos.Select((_, i) => Peso(j.Estilos, i)).Sum(p => p * p)); var perfil = j.Estilos.Select((e, i) => (e, p: Peso(j.Estilos, i) / n)).ToDictionary(x => x.e, x => x.p);
+            parecidos.Add((m.Nome, Usa(base_.OrderByDescending(x => Combina(x, perfil) * (1 + Math.Log10(x.Votos + 10) / 20)), 12)));
+        }
+        var minimo = Usa(DaLista("minimo", t), 6); var novos = DaLista("novidades", t).Take(6).ToList(); var mais = DaLista("vendidos", t).Take(6).ToList();
+        var q = Quero(); var quero = q.Values.Select(d => (d, j: Pegar(d.Id))).ToList();
+        // o que ainda falta saber: a arte grande do destaque e as fichas dos desejos fora da lista de preços
+        var faltam = destaque.Take(1).Concat(quero.Where(x => x.j != null).Select(x => x.j).Concat(destaque).Concat(minimo).Concat(novos).Concat(mais).Where(j => j.Foto == "")).Select(j => j.App).Concat(quero.Where(x => x.j == null).Select(x => x.d.App)).Where(a => a > 0).Distinct().ToList();
+        void Manda()
+        {
+            object I(Jogo j) => Item(j, t, q); if (quero.Any(x => x.j == null)) quero = quero.Select(x => (x.d, j: x.j ?? Pegar(x.d.Id))).ToList();
+            var m = new
+            {
+                tipo = "loja", tem = jogos.Count > 0, quando = quando == default ? (DateTime?)null : quando, steam = Steam.Pasta != "",
+                destaque = destaque.Select((j, i) => Item(j, t, q, g.Count > 0 ? Porque(j) : "", i == 0 && j.App > 0 ? SteamDetalhes.De(j.App)?.Larga ?? "" : "")).ToList(),
+                parecidos = parecidos.Where(p => p.Itens.Count >= 4).Select(p => new { jogo = p.Jogo, itens = p.Itens.Select(I).ToList() }).ToList(),
+                filas = new[] { ("vendidos", "Mais vendidos", mais), ("novidades", "Novidades", novos), ("minimo", "Menor preço da história", minimo) }.Where(x => x.Item3.Count >= 3).Select(x => new { chave = x.Item1, nome = x.Item2, itens = x.Item3.Select(I).ToList() }).ToList(),
+                estilos = EstilosDaLoja.Where(e => estilos.ContainsKey(e)).Select(e => new { id = e, nome = estilos[e] }).ToList(),
+                desejos = quero.Where(x => x.j != null && !Tem(x.j, t)).OrderByDescending(x => x.d.Desde).Select(x => Item(x.j, t, q)).ToList()
+            };
+            string texto = JsonSerializer.Serialize(m); if (texto == ultima) return; ultima = texto; enviar(m); // igual ao que a página já tem: não manda
+        }
+        Manda(); if (await SteamDetalhes.Buscar(faltam)) Manda();
+    }
+    // Ação, Aventura, RPG, Estratégia, Simulação, Terror, Mundo aberto, Sobrevivência, Corrida, Esportes, Cooperativo, Tiro, Quebra-cabeça, Plataforma, Luta, Roguelike, Metroidvania, Boa trama, Relaxante
+    static readonly int[] EstilosDaLoja = { 19, 21, 122, 9, 599, 1667, 1695, 1662, 699, 701, 1685, 1774, 1664, 1625, 1743, 1716, 1628, 1742, 1654 };
+
+    public void PaginaPronta() { ultima = ""; Renovar(); }
     public string Achar(string nome) => porNome.GetValueOrDefault(Chave(nome))?.Id ?? "";
     public string Achar(int app) => porApp.GetValueOrDefault(app)?.Id ?? "";
-    public int DesejosNoPreco() => desejos.Itens.Count(d => jogos.TryGetValue(d.Id, out var j) && NoPreco(d, j));
+    public int DesejosNoPreco() { lock (trava) return desejos.Itens.Count(d => jogos.TryGetValue(d.Id, out var j) && NoPreco(d, j)); }
 
     public async Task Buscar(string texto)
     {
         string q = Chave(texto); var l = q.Length < 2 ? new List<Jogo>() : await Task.Run(() => jogos.Values.Where(j => j.Chave.Contains(q)).OrderBy(j => !j.Chave.StartsWith(q)).ThenBy(j => j.Extra).ThenBy(j => j.Pop).Take(36).ToList());
-        void M() { var t = Meus(); enviar(new { tipo = "loja-busca", q = texto, itens = l.Select(j => Item(j, t)).ToList() }); }
-        M(); if (await SteamDetalhes.Buscar(l.Select(j => j.App))) M();
+        void M() { var t = Meus(); var d = Quero(); enviar(new { tipo = "loja-busca", q = texto, itens = l.Select(j => Item(j, t, d)).ToList() }); }
+        await Task.Run(M); if (await SteamDetalhes.Buscar(l.Where(j => j.Foto == "").Select(j => j.App))) await Task.Run(M);
     }
 
     // ---- página do jogo na loja ----
     public async Task Produto(string id)
     {
-        if (!jogos.TryGetValue(id ?? "", out var j)) return; JsonObject f = null; bool falhou = false; string parte = id[^2..];
+        if (Pegar(id) is not { } j) return; JsonObject f = null; bool fora = !jogos.ContainsKey(id); bool falhou = false; string parte = id[^2..];
         Task det = j.App > 0 ? SteamDetalhes.Buscar(new[] { j.App }, TimeSpan.FromHours(3)) : Task.CompletedTask;
         lock (fatias) if (fatias.TryGetValue(parte, out var g) && DateTime.Now - g.Quando < TimeSpan.FromHours(2)) f = g.Dados;
-        if (f == null) try { f = JsonNode.Parse(await Baixar("j/" + parte + ".json.gz")) as JsonObject ?? new(); lock (fatias) fatias[parte] = (DateTime.Now, f); } catch (Exception e) { Dados.Log("loja (ofertas): " + e.Message); falhou = true; }
+        if (f == null && !fora) try { f = JsonNode.Parse(await Baixar("j/" + parte + ".json.gz")) as JsonObject ?? new(); lock (fatias) fatias[parte] = (DateTime.Now, f); } catch (Exception e) { Dados.Log("loja (ofertas): " + e.Message); falhou = true; }
         await det; var d = j.App > 0 ? SteamDetalhes.De(j.App) : null; var ofertas = new List<(string Loja, int Preco, int Normal, int Corte, string Url, string Cupom, long Ate)>();
         foreach (var n in f?[id] as JsonArray ?? new()) if (n is JsonArray a && a.Count >= 7 && ((string)a[4] ?? "").StartsWith("https://")) ofertas.Add((lojas.GetValueOrDefault(a[0]?.ToString() ?? "", "Loja"), (int?)a[1] ?? 0, (int?)a[2] ?? 0, (int?)a[3] ?? 0, (string)a[4], (string)a[5] ?? "", (long?)a[6] ?? 0));
+        if (fora && d is { Preco: >= 0 }) ofertas.Add(("Steam", d.Preco, d.Normal, j.Corte, "https://store.steampowered.com/app/" + j.App + "/", "", 0));
         if (d is { Preco: >= 0 }) { int i = ofertas.FindIndex(o => o.Loja == "Steam"); if (i >= 0) { var o = ofertas[i]; ofertas[i] = (o.Loja, d.Preco, d.Normal, d.Normal > 0 ? (int)Math.Round(100 - 100.0 * d.Preco / d.Normal) : 0, o.Url, "", o.Preco == d.Preco ? o.Ate : 0); } } // o preço oficial da Steam, na hora
-        ofertas = ofertas.OrderBy(o => o.Preco).ToList(); links[id] = ofertas.Select(o => (o.Loja, o.Url)).ToList(); int melhor = ofertas.Count > 0 ? ofertas[0].Preco : j.Preco, normal = ofertas.Count > 0 ? ofertas.Max(o => o.Normal) : j.Normal; var q = desejos.Itens.FirstOrDefault(x => x.Id == id);
+        ofertas = ofertas.OrderBy(o => o.Preco).ToList(); links[id] = ofertas.Select(o => (o.Loja, o.Url)).ToList(); int melhor = ofertas.Count > 0 ? ofertas[0].Preco : j.Preco, normal = ofertas.Count > 0 ? ofertas.Max(o => o.Normal) : j.Normal; var q = Quero().GetValueOrDefault(id);
         enviar(new
         {
             tipo = "produto", id, nome = j.Nome, falhou, ofertas = ofertas.Select(o => new { loja = o.Loja, preco = o.Preco, normal = o.Normal, corte = o.Corte, cupom = o.Cupom, ate = o.Ate > 0 ? DateTimeOffset.FromUnixTimeSeconds(o.Ate) : (DateTimeOffset?)null }).ToList(),
-            selo = Selo(melhor, normal, j.Minimo), minimo = j.Minimo > 0 ? Math.Min(j.Minimo, melhor > 0 ? melhor : j.Minimo) : 0, minimoAno = j.Ano, minimoTres = j.Tres, tenho = Tem(j, Meus()), desejo = q != null, alvo = q?.Alvo ?? 0, app = j.App,
+            selo = Selo(melhor, normal, j.Minimo), minimo = j.Minimo > 0 ? Math.Min(j.Minimo, melhor > 0 ? melhor : j.Minimo) : 0, minimoAno = j.Ano, minimoTres = j.Tres, tenho = Tem(j, Meus()), breve = d?.Breve ?? j.Breve, estilos = j.Estilos.Take(4).Select(x => estilos.GetValueOrDefault(x, "")).Where(x => x != ""), desejo = q != null, alvo = q?.Alvo ?? 0, app = j.App,
             larga = d?.Larga ?? "", texto = d?.Texto ?? "", telas = d?.Telas ?? new(), nota = d?.Nota ?? 0, votos = d?.Votos ?? 0, estudio = d?.Estudio ?? "", ano = d?.Ano ?? 0
         });
     }
@@ -143,33 +223,49 @@ sealed class Precos
     public void Comprar(string id, string loja, bool noApp)
     {
         if (!links.TryGetValue(id ?? "", out var l) || l.FirstOrDefault(x => x.Loja == loja) is not { Url: { } u }) return;
-        if (noApp && loja == "Steam" && jogos.TryGetValue(id, out var j) && j.App > 0) u = "steam://store/" + j.App;
+        if (noApp && loja == "Steam" && Pegar(id) is { App: > 0 } j) u = "steam://store/" + j.App;
         try { Process.Start(new ProcessStartInfo(u) { UseShellExecute = true }); } catch (Exception e) { Dados.Log("comprar: " + e.Message); }
     }
 
     // ---- desejos ----
     public void Desejar(string id, bool quer, int alvo)
     {
-        if (!jogos.TryGetValue(id ?? "", out var j)) return; var d = desejos.Itens.FirstOrDefault(x => x.Id == id);
-        if (!quer) { if (d != null) desejos.Itens.Remove(d); if (j.App > 0) desejos.Fora.Add(j.App); }
-        else { if (d == null) desejos.Itens.Add(d = new Desejo { Id = id, App = j.App, Nome = j.Nome, Desde = DateTime.Now, Avisado = j.Preco }); d.Alvo = Math.Clamp(alvo, 0, 10_000_00); desejos.Fora.Remove(j.App); if (alvo > 0) d.Avisado = 0; }
-        GravarDesejos(); Mandar();
+        if (Pegar(id) is not { } j) return;
+        lock (trava)
+        {
+            var d = desejos.Itens.FirstOrDefault(x => x.Id == id);
+            if (!quer) { if (d != null) desejos.Itens.Remove(d); if (j.App > 0) desejos.Fora.Add(j.App); }
+            else { if (d == null) desejos.Itens.Add(d = new Desejo { Id = id, App = j.App, Nome = j.Nome, Desde = DateTime.Now, Avisado = j.Preco }); d.Alvo = Math.Clamp(alvo, 0, 10_000_00); desejos.Fora.Remove(j.App); if (alvo > 0) d.Avisado = 0; }
+            GravarDesejos();
+        }
+        Renovar();
     }
-    // Traz a lista de desejos da Steam; o que a pessoa tirou aqui não volta
+    // A conta foi lida de novo: a lista de desejos da Steam pode ter mudado
+    public void ContaMudou() => _ = Task.Run(() => { try { DesejosDaSteam(); } catch (Exception e) { Dados.Log("desejos da Steam: " + e.Message); } Renovar(); });
+    // Traz a lista de desejos da Steam, com os que ainda não têm preço; o que a pessoa tirou aqui não volta
     void DesejosDaSteam()
     {
-        int n = 0; var agora = SteamConta.Desejos;
-        foreach (var a in agora) if (!desejos.Fora.Contains(a) && porApp.TryGetValue(a, out var j) && desejos.Itens.All(d => d.Id != j.Id)) { desejos.Itens.Add(new Desejo { Id = j.Id, App = a, Nome = j.Nome, Desde = DateTime.Now, Avisado = j.Preco, DaSteam = true }); n++; }
-        if (agora.Count > 0) n += desejos.Itens.RemoveAll(d => d.DaSteam && d.Alvo == 0 && !agora.Contains(d.App));
-        if (n > 0) { Dados.Log("desejos da Steam: " + desejos.Itens.Count(d => d.DaSteam)); GravarDesejos(); }
+        var agora = SteamConta.Desejos;
+        lock (trava)
+        {
+            int n = 0;
+            if (jogos.Count > 0) foreach (var d in desejos.Itens.Where(d => d.App > 0 && !jogos.ContainsKey(d.Id)))
+            {
+                if (porApp.TryGetValue(d.App, out var j)) { d.Id = j.Id; d.Nome = j.Nome; d.Avisado = d.Alvo > 0 ? 0 : j.Preco; n++; } // ganhou preço
+                else if (!d.Id.StartsWith("app:")) { d.Id = "app:" + d.App; n++; }                                               // saiu de venda: continua na lista
+            }
+            foreach (var a in agora) if (!desejos.Fora.Contains(a) && desejos.Itens.All(d => d.App != a)) { var j = porApp.GetValueOrDefault(a); desejos.Itens.Add(new Desejo { Id = j?.Id ?? "app:" + a, App = a, Nome = j?.Nome ?? "", Desde = DateTime.Now, Avisado = j?.Preco ?? 0, DaSteam = true }); n++; }
+            if (agora.Count > 0) n += desejos.Itens.RemoveAll(d => d.DaSteam && d.Alvo == 0 && !agora.Contains(d.App));
+            if (n > 0) { Dados.Log("desejos da Steam: " + desejos.Itens.Count(d => d.DaSteam)); GravarDesejos(); }
+        }
     }
     static bool NoPreco(Desejo d, Jogo j) => j.Preco > 0 && (d.Alvo > 0 ? j.Preco <= d.Alvo : j.Corte > 0 && j.Minimo > 0 && j.Preco <= j.Minimo);
     // Avisa quando chega no preço que a pessoa pôs, ou no menor da história. Uma vez por preço.
     void AvisarPrecos()
     {
         var t = Meus(); var l = new List<Jogo>();
-        foreach (var d in desejos.Itens) if (jogos.TryGetValue(d.Id, out var j) && !Tem(j, t)) { if (NoPreco(d, j) && (d.Avisado == 0 || j.Preco < d.Avisado)) { l.Add(j); d.Avisado = j.Preco; } else if (!NoPreco(d, j) && j.Preco > d.Avisado) d.Avisado = d.Alvo > 0 ? 0 : j.Preco; }
-        if (l.Count == 0) return; GravarDesejos(); if (!Ajustes.AvisarPreco) return;
+        lock (trava) foreach (var d in desejos.Itens) if (jogos.TryGetValue(d.Id, out var j) && !Tem(j, t)) { if (NoPreco(d, j) && (d.Avisado == 0 || j.Preco < d.Avisado)) { l.Add(j); d.Avisado = j.Preco; } else if (!NoPreco(d, j) && j.Preco > d.Avisado) d.Avisado = d.Alvo > 0 ? 0 : j.Preco; }
+        if (l.Count == 0) return; lock (trava) GravarDesejos(); if (!Ajustes.AvisarPreco) return;
         avisar(l.Count == 1 ? l[0].Nome + " por R$ " + (l[0].Preco / 100m).ToString("0.00").Replace('.', ',') : l.Count + " jogos da sua lista em bom preço", l.Count == 1 ? "Na " + l[0].Loja : string.Join(", ", l.Take(3).Select(j => j.Nome)));
     }
 }

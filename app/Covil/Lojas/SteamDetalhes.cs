@@ -13,7 +13,7 @@ static class SteamDetalhes
         public int Nota { get; set; } public int Votos { get; set; } public string Estudio { get; set; } = ""; public int Ano { get; set; } public bool Adulto { get; set; } public bool Breve { get; set; }
         public int Preco { get; set; } = -1; public int Normal { get; set; } public DateTime Visto { get; set; }
     }
-    const string Imagens = "https://shared.akamai.steamstatic.com/store_item_assets/";
+    public const string Imagens = "https://shared.akamai.steamstatic.com/store_item_assets/";
     static string Arquivo => Path.Combine(Dados.Pasta, "detalhes.json");
     static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(40) }; static readonly object trava = new(); static readonly SemaphoreSlim uma = new(1, 1);
     static Dictionary<int, Det> todos;
@@ -35,12 +35,14 @@ static class SteamDetalhes
                 };
                 using var r = await http.GetAsync("https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=" + Uri.EscapeDataString(q.ToJsonString())); if (!r.IsSuccessStatusCode) { Dados.Log("detalhes: a Steam respondeu " + (int)r.StatusCode); break; }
                 var itens = JsonNode.Parse(await r.Content.ReadAsStringAsync())?["response"]?["store_items"] as JsonArray ?? new();
+                Dictionary<int, Det> copia;
                 lock (trava)
                 {
                     foreach (var i in lote) Todos[i] = new Det { Visto = DateTime.UtcNow };
                     foreach (var n in itens) try { if ((int?)n?["appid"] is int id && (string)n["name"] is { Length: > 0 }) Todos[id] = Ler(n); } catch (Exception e) { Dados.Log("detalhes (ficha): " + e.Message); }
-                    File.WriteAllText(Arquivo + ".tmp", JsonSerializer.Serialize(Todos)); File.Move(Arquivo + ".tmp", Arquivo, true); novo = true;
+                    copia = new(Todos); novo = true;
                 }
+                File.WriteAllText(Arquivo + ".tmp", JsonSerializer.Serialize(copia)); File.Move(Arquivo + ".tmp", Arquivo, true); // fora da trava: gravar não pode fazer a janela esperar
                 if (faltam.Count > 60) await Task.Delay(600);
             }
         }

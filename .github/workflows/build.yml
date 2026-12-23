@@ -51,7 +51,7 @@ jobs:
         run: |
           node --check interface/app.js
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          node --test @(Get-ChildItem tests -Filter *.test.cjs | ForEach-Object FullName)
+          node --test --test-force-exit @(Get-ChildItem tests -Filter *.test.cjs | ForEach-Object FullName)
           if ($LASTEXITCODE -ne 0) { exit 1 }
           npm install --no-save --no-package-lock --silent playwright-core@1.49.1
           node tests/uso.cjs

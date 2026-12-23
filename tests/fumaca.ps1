@@ -86,6 +86,13 @@ try {
   $medidas = @()
   foreach ($i in 1..3) { [void][J]::ShowWindow($h, 9); Start-Sleep 1; [void][J]::GetWindowRect($h, [ref]$r); $medidas += "$($r.E),$($r.T),$($r.D),$($r.B)"; if ($i -eq 1) { Start-Sleep 1; Foto '2-menor' }; [void][J]::ShowWindow($h, 3); Start-Sleep 1 }
   Diz ($medidas -join ' | '); Exige (@($medidas | Select-Object -Unique).Count -eq 1) 'o tamanho não muda ao maximizar e voltar'
+  function Duplo($x, $y) { [void][J]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 200; foreach ($i in 1..2) { [J]::mouse_event(2, 0, 0, 0, 0); [J]::mouse_event(4, 0, 0, 0, 0); Start-Sleep -Milliseconds 60 }; Start-Sleep 2 }
+  function Puxa($x, $y, $x2, $y2) { [void][J]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 300; [J]::mouse_event(2, 0, 0, 0, 0); foreach ($i in 1..20) { [void][J]::SetCursorPos($x + ($x2 - $x) * $i / 20, $y + ($y2 - $y) * $i / 20); Start-Sleep -Milliseconds 60 }; Start-Sleep -Milliseconds 400; [J]::mouse_event(4, 0, 0, 0, 0); Start-Sleep 2; [void][J]::GetWindowRect($h, [ref]$r); Diz "janela em $($r.E),$($r.T),$($r.D),$($r.B)" }
+  Duplo 900 ($area.Y + 8); Exige (-not [J]::IsZoomed($h)) 'dois cliques no topo diminuem a janela'
+  [void][J]::GetWindowRect($h, [ref]$r); Duplo ($r.E + 700) ($r.T + 12); Exige ([J]::IsZoomed($h)) 'e dois cliques aumentam de novo'
+  Puxa 900 ($area.Y + 8) 800 300; Exige (-not [J]::IsZoomed($h) -and $r.T -gt 230 -and $r.T -le 300 -and $r.E -lt 800 -and $r.D -gt 800) 'maximizada, segurar o topo e puxar solta a janela embaixo do mouse'
+  $antes = $r.T; $antesE = $r.E; Puxa 800 300 700 200; Exige ([math]::Abs($r.T - $antes + 100) -lt 12 -and [math]::Abs($r.E - $antesE + 100) -lt 12) 'em tamanho normal, o topo move a janela'
+  Foto '2-movida'; Puxa 700 200 700 ($area.Y); Exige ([J]::IsZoomed($h)) 'levar até em cima maximiza'
   [void][J]::SendMessage($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep 2
   Exige (-not [J]::IsWindowVisible($h) -and (Get-Process Covil)) 'o X guarda perto do relógio'
   $t0 = Get-Date; Start-Process $exe; while (-not [J]::IsWindowVisible($h) -and ((Get-Date) - $t0).TotalSeconds -lt 25) { Start-Sleep -Milliseconds 200 }
@@ -107,7 +114,7 @@ try {
   $t = [DateTimeOffset]::Now.ToUnixTimeSeconds()
   [IO.File]::WriteAllText("$c\localconfig.vdf", "`"UserLocalConfigStore`" { `"Software`" { `"Valve`" { `"Steam`" { `"apps`" {`n`"620`" { `"LastPlayed`" `"$t`" `"Playtime`" `"754`" }`n`"367500`" { `"LastPlayed`" `"$($t - 90000)`" `"Playtime`" `"2470`" }`n`"292030`" { `"LastPlayed`" `"$($t - 900000)`" `"Playtime`" `"6700`" }`n`"413150`" { `"LastPlayed`" `"$($t - 9900000)`" `"Playtime`" `"35`" }`n} } } } }")
   Acf 620 'Portal 2' 4 0 0; Acf 367500 'Dragons Dogma' 4 0 0; Acf 570 'Dota 2' 1049602 2000000000 500000000; Acf 228980 'Steamworks Common Redistributables' 4 0 0
-  [IO.File]::WriteAllText("$dados\steam.json", "{`"donos`":[620,367500,570,292030],`"quando`":`"$((Get-Date).ToString('s'))`",`"entrar`":false}")
+  [IO.File]::WriteAllText("$dados\steam.json", "{`"donos`":[620,367500,570,292030],`"desejos`":[413150,1174180],`"quando`":`"$((Get-Date).ToString('s'))`",`"entrar`":false}")
   $n = (Linhas).Count; Start-Process $exe
   Exige (Espera 'biblioteca: 3 instalados, 4 jogados, 4 na conta, 4 na lista' $n 60) 'só mostra o que a conta tem: o jogo devolvido (413150) ficou de fora'
   $f = (Get-Date).AddSeconds(60); while ((Get-Date) -lt $f -and @(Get-ChildItem "$dados\imagens\steam" -Filter *-capa.jpg -ErrorAction SilentlyContinue).Count -lt 4) { Start-Sleep 1 }

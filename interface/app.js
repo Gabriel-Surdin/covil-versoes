@@ -70,24 +70,27 @@ function pintarFundo() {
   i.src = src;
 }
 // Cada tela lembra onde a pessoa parou; "onde" é o nome da tela aberta
-const lugar = {}, onde = () => E.tela + (E.tela === 'ajustes' ? E.parte : E.tela === 'jogo' ? Bib.jogo : E.tela === 'produto' ? Bib.produto.id : '');
-let ultima = '';
+const lugar = {}, onde = () => E.tela + (E.tela === 'ajustes' ? E.parte : E.tela === 'jogo' ? Bib.jogo  : E.tela === 'produto' ? Bib.produto.id : E.tela === 'loja' && !Bib.busca.q ? Bib.vista : '');
+let ultima = '', ultimoHtml = '';
 function desenhar() {
   const [cor, txt] = destaque(E.aj.cor, E.aj.visual), r = $('#app'), aqui2 = onde(), pag = $('#pag');
   r.className = 'cv app ' + E.aj.visual + (E.max ? ' max' : '');
   r.style.setProperty('--cor', cor); r.style.setProperty('--cor-txt', txt);
   pintarFundo();
   trocar($('#abas'), menus().map((m) => !m ? '<span class="vao"></span>' : `<button class="aba ${aqui(m[0]) ? 'ativa' : ''}" data-ir="${m[0]}" data-dica="${m[1]}${m[0] === 'busca' ? ', Ctrl K' : ''}" aria-label="${m[1]}" ${aqui(m[0]) ? 'aria-current="page"' : ''}>${ic(m[2] + (aqui(m[0]) ? '!' : ''))}${(m[0] === 'downloads' && descendo().length) || (m[0] === 'ajustes' && E.atu.estado === 'pronta') ? '<span class="pt"></span>' : ''}</button>`).join(''));
-  if (ultima === aqui2) trocar(pag, TELAS[E.tela]());
+  const html = TELAS[E.tela]();
+  if (ultima === aqui2) { if (html !== ultimoHtml) trocar(pag, html); } // nada mudou nesta tela: não mexe
   else {
-    pag.innerHTML = TELAS[E.tela](); ultima = aqui2;
+    const mesma = ultima.startsWith('loja') && aqui2.startsWith('loja'); if (mesma) trocar(pag, html); else pag.innerHTML = html; ultima = aqui2; // trocar de aba na Loja não refaz o topo
     if ($('.rola')) $('.rola').scrollTop = lugar[aqui2] || 0;
-    if (!$('#cima').firstChild) r.focus({ preventScroll: true });
+    for (const t of document.querySelectorAll('#pag .trilho')) t.scrollLeft = lugar['>' + t.dataset.fila] || 0;
+    if (!mesma && !$('#cima').firstChild) r.focus({ preventScroll: true });
   }
+  ultimoHtml = html; if (E.tela === 'loja') setasDosTrilhos();
   if (E.busca !== null) listar();
   trocar($('#jan'), `<button aria-label="Minimizar" data-jan="minimizar">${ic('minus', 14)}</button><button aria-label="${E.max ? 'Restaurar tamanho' : 'Maximizar'}" data-jan="tamanho">${ic(E.max ? 'cards' : 'square', 13)}</button><button aria-label="Fechar" data-jan="fechar">${ic('x', 14)}</button>`);
 }
-const guardarLugar = () => { const l = $('.rola'); if (l) lugar[ultima] = l.scrollTop; };
+const guardarLugar = () => { const l = $('.rola'); if (l) lugar[ultima] = l.scrollTop; for (const t of document.querySelectorAll('#pag .trilho')) lugar['>' + t.dataset.fila] = t.scrollLeft; };
 
 function ir(tela, parte, jogo) {
   if (tela === 'busca') return abrirBusca();
@@ -151,7 +154,7 @@ let deOnde = null; // quem abriu recebe o teclado de volta
 function fecharCima() { if (!$('#cima').firstChild) return; E.busca = null; $('#cima').innerHTML = ''; (deOnde && deOnde.isConnected ? deOnde : $('#app')).focus({ preventScroll: true }); deOnde = null; }
 function menu(x, y, titulo, itens) {
   fecharCima(); deOnde = document.activeElement;
-  $('#cima').innerHTML = `<button class="fecha" style="z-index:49" tabindex="-1" aria-label="Fechar menu" data-acao="fechar-cima"></button><div class="menu" role="menu"><span class="ap corta" style="padding:6px 10px 4px;font-weight:600;max-width:260px">${esc(titulo)}</span>${itens.map(([i, n], k) => `<button class="mi" role="menuitem" data-item="${k}">${ic(i, 16)}${esc(n)}</button>`).join('')}</div>`;
+  $('#cima').innerHTML = `<button class="fecha" style="z-index:49" tabindex="-1" aria-label="Fechar menu" data-acao="fechar-cima"></button><div class="menu ${itens.length > 14 ? 'dupla' : ''}" role="menu"><span class="ap corta" style="padding:6px 10px 4px;font-weight:600;max-width:260px">${esc(titulo)}</span>${itens.map(([i, n], k) => `<button class="mi" role="menuitem" data-item="${k}">${ic(i, 16)}${esc(n)}</button>`).join('')}</div>`;
   const m = $('.menu'), W = innerWidth, H = innerHeight; // offset*: a animação de entrada não muda a medida
   m.style.left = Math.max(8, Math.min(x, W - m.offsetWidth - 10)) + 'px'; m.style.top = Math.max(8, Math.min(y, H - m.offsetHeight - 10)) + 'px';
   m.querySelectorAll('[data-item]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); fecharCima(); itens[+b.dataset.item][2](); }; });
@@ -160,6 +163,8 @@ function menu(x, y, titulo, itens) {
 const MENUS = {
   jogo: (x, y, id) => { const j = Bib.por[id]; if (j) menu(x, y, j.nome, itensDoJogo(j)); },
   loja: (x, y) => menu(x, y, 'Loja', ['', ...new Set(Bib.todos.map((j) => j.loja))].map((n) => [Bib.f.loja === n ? 'check' : 'storefront', n || 'Todas as lojas', () => filtro({ loja: n })])),
+  estilos: (x, y) => menu(x, y, 'Estilos e preços', [...['preco:20', 'preco:50', 'preco:100'].map((k) => [k, LISTAS[k], 'tag']), ...(Bib.loja.estilos || []).map((e) => ['estilo:' + e.id, e.nome, 'game-controller'])].map(([k, n, i]) => [Bib.vista === k ? 'check' : i, n, () => verNaLoja(k)])),
+  'ordem-loja': (x, y) => { const d = Bib.vista === 'desejos', o = d ? Bib.ordemDesejos : Bib.lista; menu(x, y, 'Ordenar por', Object.entries(d ? ORDENS_DESEJOS : ORDENS_LOJA).map(([k, n]) => [o.ordem === k ? 'check' : 'sort-ascending', n, () => mudarLista({ ordem: k })])); },
   ordem: (x, y) => menu(x, y, 'Ordenar por', Object.entries(ORDENS).map(([k, n]) => [E.aj.ordem === k ? 'check' : 'sort-ascending', n, () => { mudar('ordem', k); filtro({}); }]))
 };
 
@@ -171,6 +176,8 @@ const ACOES = {
   desconectar: (d) => caixa('Desconectar ' + esc(d.nome) + '?', '<p class="fr">Para ver a biblioteca inteira de novo, você vai precisar entrar na conta.</p><div class="lin" style="justify-content:flex-end"><button class="bt" data-acao="fechar-cima">Cancelar</button><button class="bt p" id="ok">Desconectar</button></div>', (r) => { r.querySelector('#ok').onclick = () => { fecharCima(); pedir('sair-da-conta', d.id); aviso(d.nome + ' desconectada'); }; r.querySelector('#ok').focus(); }),
   'todas-versoes': () => { Bib.todasVersoes = Bib.jogo; desenhar(); },
   'fonte-precos': () => mandar('jogo', { acao: 'fonte-precos' }),
+  'so-promo': () => mudarLista({ promo: !(Bib.vista === 'desejos' ? Bib.ordemDesejos : Bib.lista).promo }),
+  'mais-da-lista': () => { Bib.lista.n += 48; Bib.lista.pedindo = true; pedirLista(); desenhar(); },
   'limpar-loja': () => { const c = $('#buscaloja'); if (c) c.value = ''; buscarLoja(''); },
   'fonte-gratis': () => mandar('jogo', { acao: 'fonte-gratis' }),
   procurar: () => { E.atu = { ...E.atu, estado: 'conferindo' }; desenhar(); mandar('procurar-atualizacao'); },
@@ -190,6 +197,11 @@ document.addEventListener('click', (e) => {
   else if (d.produto) abrirProduto(d.produto);
   else if (d.comprar) comprar(d.comprar);
   else if (d.deseja) desejar(d.deseja);
+  else if (d.vista) verNaLoja(d.vista);
+  else if (d.trilho) andarTrilho(d.trilho, +d.para);
+  else if (d.parecido) { Bib.parecido = d.parecido; desenhar(); }
+  else if (d.alvo) { const o = (Bib.loja.desejos || []).find((x) => x.id === d.alvo); if (o) desejar(o.id, o); }
+  else if (d.tira) tirarDesejo(d.tira);
   else if (d.tela) verTelas(+d.tela);
   else if (d.volta) voltarSave(d.volta);
   else if (d.abre) abrirJogo(d.abre);
@@ -225,12 +237,19 @@ document.addEventListener('contextmenu', (e) => {
 });
 document.addEventListener('input', (e) => { if (e.target.id === 'buscaloja') return buscarLoja(e.target.value); if (e.target.id === 'filtro') filtro({ texto: e.target.value }); });
 // No Início, parar o mouse numa capa mostra o jogo (sem pressa: quem só passa não troca)
-document.addEventListener('scroll', (e) => { const r = e.target; if (!r.classList || !r.classList.contains('rola')) return; r.classList.add('rolando'); clearTimeout(rolaT); rolaT = setTimeout(() => r.classList.remove('rolando'), 120); }, { capture: true, passive: true });
+document.addEventListener('scroll', (e) => { const r = e.target; if (r.classList && r.classList.contains('trilho')) return setasDosTrilhos(r); if (!r.classList || !r.classList.contains('rola')) return; r.classList.add('rolando'); clearTimeout(rolaT); rolaT = setTimeout(() => r.classList.remove('rolando'), 120); }, { capture: true, passive: true });
 let focoT, rolaT;
 function focar(id) { if (E.tela !== 'inicio' || Bib.foco === id) return; Bib.foco = id; pedir('arte', id); desenhar(); }
 document.addEventListener('mouseover', (e) => { const b = e.target.closest('[data-foco]'); clearTimeout(focoT); if (b) focoT = setTimeout(() => focar(b.dataset.foco), 170); });
 document.addEventListener('focusin', (e) => { if (e.target.dataset && e.target.dataset.foco && e.target.matches(':focus-visible')) focar(e.target.dataset.foco); });
 document.addEventListener('dragstart', (e) => e.preventDefault());
+// O topo da janela funciona como a faixa de título: segurar e puxar move (mesmo maximizada), dois cliques aumentam ou diminuem
+let pegou = null;
+const noTopo = (e) => e.button === 0 && e.clientY <= 58 && !$('#cima').firstChild && !e.target.closest('button,input,label,a,#puxa,.trilho');
+document.addEventListener('mousedown', (e) => { pegou = noTopo(e) ? [e.screenX, e.screenY] : null; });
+document.addEventListener('mousemove', (e) => { if (!pegou) return; if (!(e.buttons & 1)) { pegou = null; return; } if (Math.abs(e.screenX - pegou[0]) + Math.abs(e.screenY - pegou[1]) > 4) { pegou = null; mandar('janela-mover'); } });
+document.addEventListener('mouseup', () => { pegou = null; });
+document.addEventListener('dblclick', (e) => { if (noTopo(e)) mandar('janela-tamanho'); });
 $('#puxa').addEventListener('mousedown', (e) => { if (e.button === 0) mandar('janela-borda'); });
 
 // ---------- mensagens do app ----------
