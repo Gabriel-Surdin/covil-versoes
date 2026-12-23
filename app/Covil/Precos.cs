@@ -46,7 +46,7 @@ sealed class Precos
         {
             if (n is not JsonArray a || a.Count < 13) continue; int I(int i) => (int?)a[i] ?? 0; string id = (string)a[0], nome = (string)a[2]; if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(nome) || !Regex.IsMatch(id, "^[0-9a-f-]{8,40}$")) continue;
             l[id] = new Jogo { Id = id, App = I(1), Nome = nome, Chave = Chave(nome), Extra = I(3) == 1, Preco = I(4), Normal = I(5), Corte = I(6), Loja = lojas.GetValueOrDefault(I(7).ToString(), ""), Minimo = I(8), Ano = I(9), Tres = I(10), Pop = I(11), Ate = I(12) > 0 ? DateTimeOffset.FromUnixTimeSeconds(I(12)).UtcDateTime : null };
-            if (a.Count >= 19) { var j = l[id]; j.Foto = (string)a[13] ?? ""; j.Estilos = (a[14] as JsonArray ?? new()).Select(x => (int)x).ToArray(); j.Nota = I(15); j.Votos = I(16); j.Dia = I(17); j.Adulto = (I(18) & 1) != 0; j.Breve = (I(18) & 2) != 0; }
+            if (a.Count >= 19) { var j = l[id]; j.Foto = (string)a[13] ?? ""; j.Estilos = (a[14] as JsonArray ?? new()).Select(x => (int)x).ToArray(); j.Nota = I(15); j.Votos = I(16); j.Dia = I(17); j.Adulto = (I(18) & 1) != 0 || j.Estilos.Any(x => x is 9130 or 24904) || j.Votos < 20000 && j.Estilos.Take(4).Any(x => x is 12095 or 6650); /* hentai; ou jogo pequeno em que sexo e nudez são o principal */ j.Breve = (I(18) & 2) != 0; }
         }
         estilos = (o["estilos"] as JsonObject ?? new()).Where(x => int.TryParse(x.Key, out _)).ToDictionary(x => int.Parse(x.Key), x => (string)x.Value ?? ""); vendidos = (o["vendidos"] as JsonArray ?? new()).Select(x => (string)x).ToList();
         raro = l.Values.SelectMany(j => j.Estilos).GroupBy(x => x).ToDictionary(g => g.Key, g => Math.Log((l.Count + 1.0) / g.Count())); // estilo que quase todo jogo tem diz pouco sobre o gosto
@@ -122,14 +122,15 @@ sealed class Precos
         return todos.Where(j => Bom(j) && j.Corte >= 20).OrderBy(j => j.Pop);
     }
 
-    public Task Listar(string chave, string ordem, bool promo, int quantos) => Task.Run(() =>
+    public Task Listar(string chave, string ordem, bool promo, int quantos) => Task.Run(async () =>
     {
         try
         {
             var t = Meus(); var q = Quero(); var l = DaLista(chave ?? "", t); if (promo) l = l.Where(j => j.Corte > 0);
             if (ordem == "gosto") { var g = Gosto(t); l = l.OrderByDescending(j => Combina(j, g)); }
             else l = ordem switch { "barato" => l.OrderBy(j => j.Preco), "desconto" => l.OrderByDescending(j => j.Corte), "nota" => l.OrderByDescending(j => j.Nota * Math.Log10(j.Votos + 10)), "novos" => l.OrderByDescending(j => j.Dia), "nome" => l.OrderBy(j => j.Nome, StringComparer.CurrentCultureIgnoreCase), _ => l };
-            var r = l.ToList(); enviar(new { tipo = "loja-lista", chave, ordem, promo, total = r.Count, itens = r.Take(Math.Clamp(quantos, 12, 600)).Select(j => Item(j, t, q)).ToList() });
+            var r = l.ToList(); var mostra = r.Take(Math.Clamp(quantos, 12, 600)).ToList(); void M() => enviar(new { tipo = "loja-lista", chave, ordem, promo, total = r.Count, itens = mostra.Select(j => Item(j, t, q)).ToList() });
+            M(); if (await SteamDetalhes.Buscar(mostra.Where(j => j.Foto == "").Select(j => j.App))) M(); // a foto que faltava
         }
         catch (Exception e) { Dados.Log("loja (lista): " + e.Message); }
     });
