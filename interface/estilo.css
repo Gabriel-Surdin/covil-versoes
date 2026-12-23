@@ -201,7 +201,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; user-s
 
 /* jogos grátis */
 .ofertas { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 24px 18px; }
-.oferta { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.oferta { display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 0; } .oferta > * { max-width: 100%; }
 .oferta .larga { display: block; aspect-ratio: 16 / 9; background: linear-gradient(160deg, var(--card3), var(--card)); }
 .oferta .semcapa { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: 14px; font: 700 18px/1.15 'Space Grotesk', sans-serif; overflow-wrap: anywhere; }
 .oferta .larga > img { inset: 0; position: absolute; object-position: center; }
@@ -211,7 +211,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; user-s
 
 /* loja, página do jogo e saves */
 .cv button.oferta { text-align: left; } .cv button.oferta .larga { transition: transform .12s ease-out; } .cv .rola:not(.rolando) button.oferta:hover .larga, .cv .rola:not(.rolando) .oferta > button.larga:hover { transform: translateY(-4px); }
-.oferta .larga.vitrine { aspect-ratio: auto; flex: none; height: 0; padding-top: 46.74%; } /* no WebView2, aspect-ratio dentro de botão achata até sumir */ .oferta > button.larga { width: 100%; }
+.cv .oferta .larga { width: 100%; flex: none; } .oferta .larga.vitrine { aspect-ratio: 460 / 215; } /* no WebView2, botão não estica o que tem dentro: sem a largura, a foto some */ .oferta > button.larga { width: 100%; }
 .preco { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; } .preco b { font: 700 16px 'Space Grotesk', sans-serif; } .preco s { color: var(--fraco); font-size: 13px; } .preco i { font: 700 12.5px Inter, sans-serif; padding: 3px 7px; border-radius: 7px; background: var(--cor); color: var(--cor-txt); }
 .oferta > .preco { min-height: 24px; } .linha .preco { flex: none; }
 .heroi { min-height: calc(100% - 150px); display: flex; flex-direction: column; justify-content: flex-end; gap: 18px; padding: 0 0 30px 8px; max-width: 860px; }
