@@ -190,7 +190,7 @@ try {
   function Real($parte) { node "$PSScriptRoot\real.cjs" $Fotos $parte; if ($LASTEXITCODE -ne 0) { throw "FALHOU: $parte" } }
   function JogaPortal { Set-ItemProperty 'HKCU:\Software\Valve\Steam' RunningAppID 620 -Type DWord; Start-Sleep 4; Set-ItemProperty 'HKCU:\Software\Valve\Steam' RunningAppID 0 -Type DWord }
   $ajuda = (& "$g\cliente.exe") -join ''; Exige ($ajuda -eq 'instalado, protocolo 1') 'a Ilhota consegue saber que o Covil está instalado'
-  $n = (Linhas).Count; $r1 = (& "$g\cliente.exe" '{"v":1,"id":1,"tipo":"resumo"}') -join ''; Exige ($r1 -match '"ok":true' -and $r1 -match '"recentes"') 'a ponte abre o Covil quieto e responde'
+  $n = (Linhas).Count; [IO.File]::WriteAllText("$g\pede.cmd", '"C:\GogTeste\cliente.exe" "{\"v\":1,\"id\":1,\"tipo\":\"resumo\"}" > C:\GogTeste\r1.txt'); $pc = Start-Process "$g\pede.cmd" -PassThru -WindowStyle Hidden; Exige ($pc.WaitForExit(40000)) 'o pedido não fica preso'; $r1 = Get-Content "$g\r1.txt" -Raw -Encoding UTF8; Exige ($r1 -match '"ok":true' -and $r1 -match '"recentes"') 'a ponte abre o Covil quieto e responde'
   [void](Espera 'na lista' $n 60); Start-Sleep 8
   $r2 = & "$g\cliente.exe" '{"v":1,"id":7,"tipo":"buscar","q":"portal"}' '{"v":1,"id":8,"tipo":"jogar","jogo":"steam:999"}' '{"v":1,"id":9,"tipo":"inventado"}' 'isto nao e json' '{"v":1,"id":10,"tipo":"abrir","tela":"loja"}'
   $b2 = $r2[0] | ConvertFrom-Json; Exige ($b2.id -eq 7 -and $b2.dados.jogos[0].id -eq 'steam:620' -and $b2.dados.jogos[0].instalado -and $b2.dados.jogos[0].capa -like 'data:image/jpeg*' -and $b2.dados.jogos[0].capa.Length -lt 56000) 'busca pela ponte, com capa pequena'

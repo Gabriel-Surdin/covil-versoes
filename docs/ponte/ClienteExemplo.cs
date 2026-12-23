@@ -16,7 +16,7 @@ static class ClienteExemplo
         {
             var p = new NamedPipeClientStream(".", nome, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
             try { p.Connect(500); return p; } catch (TimeoutException) { p.Dispose(); } catch (IOException) { p.Dispose(); Thread.Sleep(200); }
-            if (i == 0 && exe != null) Process.Start(new ProcessStartInfo(exe, "--fundo") { UseShellExecute = false }); // instalado, mas fechado: abre quieto
+            if (i == 0 && exe != null) Process.Start(new ProcessStartInfo(exe, "--fundo") { UseShellExecute = true }); // instalado, mas fechado: abre quieto. Com false, o Covil herdaria a saída deste programa
         }
         return null;
     }
