@@ -121,8 +121,10 @@ try {
   Exige (Espera '0 na conta, 3 na lista' $n 60) 'sem conta conectada, mostra só os instalados'; Start-Sleep 5
   Clica 46 996; Clica 170 132; Foto '9-lojas'; Clica 1117 122; Start-Sleep 14; Foto '9-entrar'
 
+  $PSNativeCommandArgumentPassing = 'Standard'
   Diz '2c. GOG (de mentira, com um joguinho que instala de verdade)'
-  Roda $exe '--fechar'
+  Roda $exe '--fechar'; $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9333'
+  function Aperta($sel) { node "$PSScriptRoot\real.cjs" $Fotos clica $sel; if ($LASTEXITCODE -ne 0) { throw "FALHOU: apertar $sel" }; Start-Sleep 1 } # pelo nome: a posição muda com a tela
   $g = 'C:\GogTeste'; New-Item -ItemType Directory -Force $g | Out-Null
   [IO.File]::WriteAllText("$g\jogo.cs", 'class J { [System.STAThread] static void Main() { System.Windows.Forms.Application.Run(new System.Windows.Forms.Form { Text = "Jogo Falso", Width = 500, Height = 300 }); } }')
   & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe "/out:$g\jogo.exe" /r:System.Windows.Forms.dll "$g\jogo.cs"
@@ -145,39 +147,39 @@ try {
   Exige (Espera 'ubisoft: 2 jogos na biblioteca' $n 20) 'leu a biblioteca da Ubisoft, sem extra nem jogo da Steam'
   Exige (Espera 'lojas diretas: 3 jogos, 2 instalados' $n 20) 'achou o jogo da Ubisoft e o da EA instalados'
   Exige (Espera 'grátis: 3 ofertas' $n 30) 'juntou os jogos grátis, sem repetir e sem os de site desconhecido'; Start-Sleep 2; Tela 'gratis'; Start-Sleep 1; Foto '10-gratis'
-  Clica 46 996; Clica 170 132; Clica 1117 242
+  Aperta '[aria-label=Ajustes]'; Aperta '.sec >> text=Lojas'; Aperta '[aria-label="Conectar GOG"]'
   Exige (Espera 'gog: a conta tem 2 jogos' $n 60) 'conectou a GOG e leu a conta'; Start-Sleep 5; Foto '10-gog-conectada'
   Exige (-not (Select-String -Path "$dados\log.txt" -Pattern 'codigo-falso|acesso-falso|renova-falso' -Quiet)) 'o acesso não aparece no registro'
   Exige (-not ((Get-ChildItem $dados -File | Where-Object Extension -in '.json', '.acesso' | ForEach-Object { [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($_.FullName)) }) -match 'renova-falso')) 'o acesso fica guardado com proteção'
-  VaiAoJogo 'Jogo Falso'; Foto '11-gog-jogo'; Clica 168 974; Start-Sleep 2; Foto '12-gog-instalar'; Clica 1177 328; Tela 'Downloads'; Start-Sleep 3; Foto '13-gog-baixando'
-  Clica 1768 139; Exige (Espera 'pausado: Jogo Falso' $n 10) 'pausou'; Start-Sleep 2; Foto '14-gog-pausado'
+  VaiAoJogo 'Jogo Falso'; Foto '11-gog-jogo'; Aperta '.heroi .jogar'; Start-Sleep 2; Foto '12-gog-instalar'; Aperta '#ok'; Tela 'Downloads'; Start-Sleep 3; Foto '13-gog-baixando'
+  Aperta '[data-jogo=pausar]'; Exige (Espera 'pausado: Jogo Falso' $n 10) 'pausou'; Start-Sleep 2; Foto '14-gog-pausado'
   $parte = (Get-ChildItem -Path C:\, D:\ -Directory -Filter Jogos -ErrorAction SilentlyContinue | Get-ChildItem -Recurse -File -Force -Filter *.parcial | Measure-Object Length -Sum).Sum; Diz "parado em $parte bytes"; Exige ($parte -gt 1MB) 'guardou o que já baixou'
-  Clica 1768 139; Exige (Espera 'pronto: Jogo Falso' $n 90) 'continuou, conferiu e instalou'; Start-Sleep 2
+  Aperta '[data-jogo=continuar]'; Exige (Espera 'pronto: Jogo Falso' $n 90) 'continuou, conferiu e instalou'; Start-Sleep 2
   Exige ((Get-Content "$g\pedidos.txt") -match 'continua de [1-9]') 'continuou de onde parou, sem baixar de novo'
-  VaiAoJogo 'Jogo Falso'; Foto '15-gog-pronto'; Clica 168 974; Exige (Espera 'abriu: gog:1001' $n 30) 'abriu o jogo'; Exige ([bool](Get-Process jogo -ErrorAction SilentlyContinue)) 'o jogo está aberto'
-  Start-Process $exe; Start-Sleep 4; Foto '16-gog-jogando'; Clica 168 974; Exige (Espera 'fechou: gog:1001' $n 30) 'o botão Parar fechou o jogo'
-  Clica 263 974; Tecla '{UP}'; Tecla '{ENTER}'; Foto '17-gog-tirar'; Tecla '{ENTER}'; Exige (Espera 'desinstalado: gog:1001' $n 60) 'desinstalou'
+  VaiAoJogo 'Jogo Falso'; Foto '15-gog-pronto'; Aperta '.heroi .jogar'; Exige (Espera 'abriu: gog:1001' $n 30) 'abriu o jogo'; Exige ([bool](Get-Process jogo -ErrorAction SilentlyContinue)) 'o jogo está aberto'
+  Start-Process $exe; Start-Sleep 4; Foto '16-gog-jogando'; Aperta '.heroi .jogar'; Exige (Espera 'fechou: gog:1001' $n 30) 'o botão Parar fechou o jogo'
+  Aperta '.heroi [aria-label="Mais opções"]'; Tecla '{UP}'; Tecla '{ENTER}'; Foto '17-gog-tirar'; Tecla '{ENTER}'; Exige (Espera 'desinstalado: gog:1001' $n 60) 'desinstalou'
   Exige (-not (Test-Path 'HKLM:\SOFTWARE\WOW6432Node\GOG.com\Games\1001')) 'não sobrou nada do jogo'; Foto '18-gog-fim'
 
   Diz '2d. Epic e Prime (de mentira)'
-  Clica 46 996; Clica 170 132; Clica 1117 182; Exige (Espera 'epic: a conta tem 2 jogos' $n 60) 'conectou a Epic; a expansão não virou jogo'; Start-Sleep 2
-  Clica 1117 302; Exige (Espera 'prime: a conta tem 1 jogos' $n 60) 'conectou o Prime'; Start-Sleep 2; Foto '20-lojas'
+  Aperta '[aria-label=Ajustes]'; Aperta '.sec >> text=Lojas'; Aperta '[aria-label="Conectar Epic"]'; Exige (Espera 'epic: a conta tem 2 jogos' $n 60) 'conectou a Epic; a expansão não virou jogo'; Start-Sleep 2
+  Aperta '[aria-label="Conectar Prime"]'; Exige (Espera 'prime: a conta tem 1 jogos' $n 60) 'conectou o Prime'; Start-Sleep 2; Foto '20-lojas'
   Exige (-not (Select-String -Path "$dados\log.txt" -Pattern 'c0d1g0ep1c|codigo-amazon' -Quiet)) 'os códigos de acesso não aparecem no registro'
   Tela 'Biblioteca'; Start-Sleep 1; Foto '21-biblioteca'
-  VaiAoJogo 'Epic Falso'; Clica 168 974; Start-Sleep 3; Foto '22-epic-instalar'; Clica 1177 328; Tela 'Downloads'; Start-Sleep 3; Foto '23-epic-baixando'
-  Clica 1768 139; Exige (Espera 'pausado: Epic Falso' $n 10) 'pausou a Epic'; Start-Sleep 2; Exige (-not (Get-Process legendary -ErrorAction SilentlyContinue)) 'pausar parou mesmo o download'
-  Clica 1768 139; Exige (Espera 'pronto: Epic Falso' $n 60) 'continuou e instalou pela Epic'; Exige ((Get-Content "$g\pedidos.txt") -match 'ferramenta continua de [1-9]') 'a Epic continuou de onde parou'; Start-Sleep 2
-  VaiAoJogo 'Epic Falso'; Clica 168 974; Exige (Espera 'abriu: epic:Falso1' $n 30) 'abriu o jogo da Epic'; Start-Process $exe; Start-Sleep 4; Clica 168 974; Exige (Espera 'fechou: epic:Falso1' $n 30) 'fechou o jogo da Epic'
-  $m = (Linhas).Count; Clica 46 996; Clica 170 132; Clica 992 182; Exige (Espera 'epic: 1 com vers' $m 30) 'viu que há versão nova'; Start-Sleep 2; Tela 'Downloads'; Start-Sleep 1; Foto '24-atualizando'
+  VaiAoJogo 'Epic Falso'; Aperta '.heroi .jogar'; Start-Sleep 3; Foto '22-epic-instalar'; Aperta '#ok'; Tela 'Downloads'; Start-Sleep 3; Foto '23-epic-baixando'
+  Aperta '[data-jogo=pausar]'; Exige (Espera 'pausado: Epic Falso' $n 10) 'pausou a Epic'; Start-Sleep 2; Exige (-not (Get-Process legendary -ErrorAction SilentlyContinue)) 'pausar parou mesmo o download'
+  Aperta '[data-jogo=continuar]'; Exige (Espera 'pronto: Epic Falso' $n 60) 'continuou e instalou pela Epic'; Exige ((Get-Content "$g\pedidos.txt") -match 'ferramenta continua de [1-9]') 'a Epic continuou de onde parou'; Start-Sleep 2
+  VaiAoJogo 'Epic Falso'; Aperta '.heroi .jogar'; Exige (Espera 'abriu: epic:Falso1' $n 30) 'abriu o jogo da Epic'; Start-Process $exe; Start-Sleep 4; Aperta '.heroi .jogar'; Exige (Espera 'fechou: epic:Falso1' $n 30) 'fechou o jogo da Epic'
+  $m = (Linhas).Count; Aperta '[aria-label=Ajustes]'; Aperta '.sec >> text=Lojas'; Aperta '[aria-label="Atualizar Epic"]'; Exige (Espera 'epic: 1 com vers' $m 30) 'viu que há versão nova'; Start-Sleep 2; Tela 'Downloads'; Start-Sleep 1; Foto '24-atualizando'
   Exige (Espera 'pronto: Epic Falso' $m 60) 'atualizou o jogo sozinho'; Exige ((Get-Content "$dados\epic\installed.json" -Raw) -match '"version":"2"') 'é a versão nova'; Start-Sleep 2
   $pe = (Get-Content "$dados\epic\installed.json" -Raw | ConvertFrom-Json).Falso1.install_path
-  VaiAoJogo 'Epic Falso'; Clica 263 974; Tecla '{UP}'; Tecla '{ENTER}'; Tecla '{ENTER}'; Exige (Espera 'desinstalado: epic:Falso1' $n 60) 'desinstalou o da Epic'; Exige (-not (Test-Path $pe)) 'a pasta do jogo saiu'
-  VaiAoJogo 'Prime Falso'; Clica 168 974; Start-Sleep 3; Clica 1177 328; Tela 'Downloads'; Start-Sleep 3
+  VaiAoJogo 'Epic Falso'; Aperta '.heroi [aria-label="Mais opções"]'; Tecla '{UP}'; Tecla '{ENTER}'; Tecla '{ENTER}'; Exige (Espera 'desinstalado: epic:Falso1' $n 60) 'desinstalou o da Epic'; Exige (-not (Test-Path $pe)) 'a pasta do jogo saiu'
+  VaiAoJogo 'Prime Falso'; Aperta '.heroi .jogar'; Start-Sleep 3; Aperta '#ok'; Tela 'Downloads'; Start-Sleep 3
   $pp = (Get-Content "$dados\downloads.json" -Raw | ConvertFrom-Json)[0]; $pp = Join-Path $pp.Pasta 'Prime Falso'; Exige (Test-Path $pp) 'o Prime está baixando'
-  Clica 1860 139; Foto '25-cancelar'; Tecla '{ENTER}'; Start-Sleep 3; Exige (-not (Test-Path $pp)) 'cancelar apagou só o que tinha baixado'; Exige (Test-Path (Split-Path $pp)) 'a pasta dos jogos continua lá'
-  VaiAoJogo 'Prime Falso'; Clica 168 974; Start-Sleep 3; Clica 1177 328; Exige (Espera 'pronto: Prime Falso' $n 60) 'instalou pelo Prime'; Start-Sleep 2
-  VaiAoJogo 'Prime Falso'; Clica 168 974; Exige (Espera 'abriu: prime:' $n 30) 'abriu o jogo do Prime'; Start-Process $exe; Start-Sleep 4; Clica 168 974; Exige (Espera 'fechou: prime:' $n 30) 'fechou o do Prime'
-  Clica 263 974; Tecla '{UP}'; Tecla '{ENTER}'; Tecla '{ENTER}'; Exige (Espera 'desinstalado: prime:' $n 60) 'desinstalou o do Prime'; Foto '26-fim'
+  Aperta '[data-jogo=cancelar]'; Foto '25-cancelar'; Tecla '{ENTER}'; Start-Sleep 3; Exige (-not (Test-Path $pp)) 'cancelar apagou só o que tinha baixado'; Exige (Test-Path (Split-Path $pp)) 'a pasta dos jogos continua lá'
+  VaiAoJogo 'Prime Falso'; Aperta '.heroi .jogar'; Start-Sleep 3; Aperta '#ok'; Exige (Espera 'pronto: Prime Falso' $n 60) 'instalou pelo Prime'; Start-Sleep 2
+  VaiAoJogo 'Prime Falso'; Aperta '.heroi .jogar'; Exige (Espera 'abriu: prime:' $n 30) 'abriu o jogo do Prime'; Start-Process $exe; Start-Sleep 4; Aperta '.heroi .jogar'; Exige (Espera 'fechou: prime:' $n 30) 'fechou o do Prime'
+  Aperta '.heroi [aria-label="Mais opções"]'; Tecla '{UP}'; Tecla '{ENTER}'; Tecla '{ENTER}'; Exige (Espera 'desinstalado: prime:' $n 60) 'desinstalou o do Prime'; Foto '26-fim'
 
   Diz '2e. Loja, saves e ponte'
   Roda $exe '--fechar'; $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9333'
@@ -188,9 +190,9 @@ try {
   function Real($parte) { node "$PSScriptRoot\real.cjs" $Fotos $parte; if ($LASTEXITCODE -ne 0) { throw "FALHOU: $parte" } }
   function JogaPortal { Set-ItemProperty 'HKCU:\Software\Valve\Steam' RunningAppID 620 -Type DWord; Start-Sleep 4; Set-ItemProperty 'HKCU:\Software\Valve\Steam' RunningAppID 0 -Type DWord }
   $ajuda = (& "$g\cliente.exe") -join ''; Exige ($ajuda -eq 'instalado, protocolo 1') 'a Ilhota consegue saber que o Covil está instalado'
-  $n = (Linhas).Count; $r1 = (& "$g\cliente.exe" '{\"v\":1,\"id\":1,\"tipo\":\"resumo\"}') -join ''; Exige ($r1 -match '"ok":true' -and $r1 -match '"recentes"') 'a ponte abre o Covil quieto e responde'
+  $n = (Linhas).Count; $r1 = (& "$g\cliente.exe" '{"v":1,"id":1,"tipo":"resumo"}') -join ''; Exige ($r1 -match '"ok":true' -and $r1 -match '"recentes"') 'a ponte abre o Covil quieto e responde'
   [void](Espera 'na lista' $n 60); Start-Sleep 8
-  $r2 = & "$g\cliente.exe" '{\"v\":1,\"id\":7,\"tipo\":\"buscar\",\"q\":\"portal\"}' '{\"v\":1,\"id\":8,\"tipo\":\"jogar\",\"jogo\":\"steam:999\"}' '{\"v\":1,\"id\":9,\"tipo\":\"inventado\"}' 'isto nao e json' '{\"v\":1,\"id\":10,\"tipo\":\"abrir\",\"tela\":\"loja\"}'
+  $r2 = & "$g\cliente.exe" '{"v":1,"id":7,"tipo":"buscar","q":"portal"}' '{"v":1,"id":8,"tipo":"jogar","jogo":"steam:999"}' '{"v":1,"id":9,"tipo":"inventado"}' 'isto nao e json' '{"v":1,"id":10,"tipo":"abrir","tela":"loja"}'
   $b2 = $r2[0] | ConvertFrom-Json; Exige ($b2.id -eq 7 -and $b2.dados.jogos[0].id -eq 'steam:620' -and $b2.dados.jogos[0].instalado -and $b2.dados.jogos[0].capa -like 'data:image/jpeg*' -and $b2.dados.jogos[0].capa.Length -lt 56000) 'busca pela ponte, com capa pequena'
   Exige (($r2[1] | ConvertFrom-Json).erro -match 'encontrei' -and ($r2[2] | ConvertFrom-Json).erro -match 'desconhecido' -and ($r2[3] | ConvertFrom-Json).ok -eq $false -and ($r2[4] | ConvertFrom-Json).ok) 'pedido errado recebe um erro claro e não derruba a conversa'
   Start-Sleep 3; $h = [J]::Achar((Get-Process Covil | Select-Object -First 1).Id); Exige ([J]::IsWindowVisible($h)) 'a ponte traz a janela do Covil'

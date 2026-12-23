@@ -6,6 +6,7 @@ const pw = require('playwright-core'), path = require('path'); const [, , fotos,
   let p; for (let i = 0; i < 40 && !p; i++) { p = nav.contexts().flatMap((c) => c.pages()).find((x) => x.url().startsWith('https://covil.app/')); if (!p) await new Promise((r) => setTimeout(r, 500)); }
   p.setDefaultTimeout(20000); const ok = (c, t) => { if (!c) throw new Error('FALHOU: ' + t); console.log('[teste] ok: ' + t); }, foto = async (n) => { await p.waitForTimeout(900); await p.screenshot({ path: path.join(fotos, n + '.png') }); };
   const jogo = async (n) => { await p.click('#abas [aria-label=Biblioteca]'); await p.fill('#filtro', n); await p.click('.item >> nth=0'); await p.waitForSelector('.heroi'); };
+  if (parte === 'clica') { await p.click(process.argv[4]); process.exit(0); }
   if (parte === 'loja') {
     await p.click('#abas [aria-label=Loja]'); await p.waitForSelector('.oferta'); await p.waitForFunction(() => document.querySelectorAll('.oferta img.ok').length > 2); await foto('30-loja');
     ok(!/Portal 2/.test(await p.textContent('#pag')), 'a Loja não oferece o que a pessoa já tem'); await p.fill('#buscaloja', 'stardew'); await p.waitForFunction(() => document.querySelectorAll('.oferta').length === 1); await p.click('.oferta'); await p.waitForSelector('.linha .preco');
