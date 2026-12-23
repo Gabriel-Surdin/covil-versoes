@@ -7,7 +7,7 @@ class F {
   static void Baixar(string pasta, string memoria, Action<int> conta) {
     Directory.CreateDirectory(pasta); int de = memoria != "" && File.Exists(memoria) ? int.Parse(File.ReadAllText(memoria)) : 0;
     File.AppendAllText(@"C:\GogTeste\pedidos.txt", "ferramenta continua de " + de + "\n");
-    for (int i = de; i <= 100; i += 4) { conta(i); File.WriteAllText(Path.Combine(pasta, "parte.bin"), new string('x', i * 1000)); if (memoria != "") File.WriteAllText(memoria, i.ToString()); Thread.Sleep(350); }
+    for (int i = de; i <= 100; i += 4) { conta(i); File.WriteAllText(Path.Combine(pasta, "parte.bin"), new string('x', i * 1000)); if (memoria != "") File.WriteAllText(memoria, i.ToString()); Thread.Sleep(900); }
     if (memoria != "") File.Delete(memoria); File.Copy(jogo, Path.Combine(pasta, "jogo.exe"), true);
   }
   static int Main(string[] a) {
