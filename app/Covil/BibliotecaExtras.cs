@@ -27,7 +27,7 @@ sealed partial class Biblioteca
     void Abriu(string id) => ponte?.Avisar("jogo-abriu", new { id, nome = NomeDoJogo(id) });
     async void Fechou(string id)
     {
-        string nome = NomeDoJogo(id), pasta = PastaDoJogo(id); ponte?.Avisar("jogo-fechou", new { id, nome });
+        string nome = NomeDoJogo(id), pasta = PastaDoJogo(id); ponte?.Avisar("jogo-fechou", new { id, nome }); if (Classico(id)) { await FechouClassico(id); return; }
         if (nome == "" || Saves.Pasta == "" || !Ajustes.SavesAuto) return;
         await Task.Delay(4000); // o jogo termina de gravar
         try { if (await Task.Run(() => Saves.Fazer(id, nome, pasta))) await MandarSaves(id); }
@@ -133,7 +133,7 @@ sealed partial class Biblioteca
     List<Cartao> Unicos()
     {
         var fora = (Listas()["escondidos"] as JsonArray ?? new()).Select(x => (string)x).ToHashSet();
-        return cartoes.Where(c => !fora.Contains(c.Id)).GroupBy(c => Chave(c.Nome)).Select(g => g.OrderByDescending(c => c.Instalado).ThenByDescending(c => c.Ultima).First()).ToList();
+        return cartoes.Where(c => !fora.Contains(c.Id)).GroupBy(c => c.Loja == "classico" ? c.Id : Chave(c.Nome)).Select(g => g.OrderByDescending(c => c.Instalado).ThenByDescending(c => c.Ultima).First()).ToList();
     }
     object ParaPonte(Cartao c) => new { id = c.Id, nome = c.Nome, loja = c.Loja, instalado = c.Instalado, horas = Math.Round(c.Minutos / 60.0, 1), ultima = c.Ultima > 0 ? DateTimeOffset.FromUnixTimeSeconds(c.Ultima).LocalDateTime.ToString("s") : null, capa = CapaPequena(c.Capa) };
     string CapaPequena(string arquivo)

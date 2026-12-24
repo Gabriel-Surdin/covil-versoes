@@ -42,7 +42,7 @@ sealed partial class Biblioteca
             comecou = true; relogio.Start(); _ = precos.Conferir(); _ = Task.Run(SteamCatalogo.EncolherAntigas); _ = Ler();
         }
         else Mandar();
-        MandarNuvens(); MandarAvulsos(); MandarAtualizando(); _ = MandarNoticias(); precos.PaginaPronta();
+        MandarNuvens(); MandarAvulsos(); MandarClassicos(); MandarAtualizando(); _ = MandarNoticias(); precos.PaginaPronta();
     }
 
     // ---- leitura ----
@@ -142,7 +142,7 @@ sealed partial class Biblioteca
             });
             ordem.Add(j.Id); cartoes.Add(new Cartao("steam:" + j.Id, nome, "steam", j.Inst?.Pronto == true, j.Minutos, j.Ultima, SteamCatalogo.Caminho(j.Id, false)));
         }
-        MandarDiretas(l); var tinha = meus; meus = new(jogos.Keys.ToHashSet(), cartoes.Select(c => c.Nome).ToHashSet(), cartoes.Select(c => (Numero(c.Id), c.Nome, c.Minutos, c.Ultima)).ToList());
+        MandarDiretas(l); var tinha = meus; var deLoja = cartoes.Where(c => c.Loja != "classico").ToList(); meus = new(jogos.Keys.ToHashSet(), deLoja.Select(c => c.Nome).ToHashSet(), deLoja.Select(c => (Numero(c.Id), c.Nome, c.Minutos, c.Ultima)).ToList());
         if (!ReferenceEquals(desejosVistos, SteamConta.Desejos)) { desejosVistos = SteamConta.Desejos; precos.ContaMudou(); }
         else if (!tinha.Apps.SetEquals(meus.Apps) || !tinha.Nomes.SetEquals(meus.Nomes)) precos.Renovar(); // a vitrine não oferece o que a pessoa já tem
         // a arte grande só dos que aparecem no Início; as outras vêm quando a página do jogo abre
@@ -181,6 +181,7 @@ sealed partial class Biblioteca
     {
         string acao = (string)m["acao"]; int id = Numero((string)m["id"]);
         if (PedidoExtra(acao, (string)m["id"] ?? "", m)) return;
+        if (PedidoClassico(acao, (string)m["id"] ?? "", m)) return;
         if (PedidoAvulso(acao, (string)m["id"] ?? "", m)) return;
         if (PedidoDireta(acao, (string)m["id"] ?? "", m)) return;
         if (acao is not ("conectar" or "sair-da-conta" or "atualizar" or "downloads") && !jogos.ContainsKey(id)) return;

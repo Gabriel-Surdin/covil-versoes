@@ -57,3 +57,10 @@ t('dinheiro', () => {
   a.equal(reais(123450).replace(/\s/g, ' '), 'R$ 1.234,50'); a.equal(reais(0), 'Grátis');
   a.equal(centavos('49,90'), 4990); a.equal(centavos('R$ 1.200'), 120000); a.equal(centavos('50'), 5000); a.equal(centavos('12.5'), 1250); a.equal(centavos('1.299,99'), 129999); a.equal(centavos(''), 0); a.equal(centavos('abc'), 0); a.equal(centavos('-5'), 500);
 });
+
+t('clássicos: ordem por espaço, filtro por console e nunca junta com o jogo de PC', () => {
+  const L = { favoritos: [], escondidos: [], colecoes: [] }, f = (o) => ({ filtro: 'todos', texto: '', ordem: 'tamanho', colecao: '', loja: '', ...o });
+  const j = [{ id: 'steam:1', nome: 'Beta', loja: 'Steam', instalado: true, tamanho: 5 }, { id: 'steam:2', nome: 'Alfa', loja: 'Steam', instalado: false, tamanho: 0 }, { id: 'classico:ps2-1', nome: 'Beta', loja: 'Clássicos', console: 'PS2', instalado: true, nuvem: true, tamanho: 900 }, { id: 'classico:nes-1', nome: 'Gama', loja: 'Clássicos', console: 'NES', instalado: true, nuvem: false, tamanho: 9 }];
+  a.equal(juntar(j, {}).length, 4); a.deepEqual(filtrar(j, f(), L).map((x) => x.id), ['classico:nes-1', 'steam:1', 'classico:ps2-1', 'steam:2']);
+  a.deepEqual(filtrar(j, f({ filtro: 'instalados' }), L).map((x) => x.id), ['steam:1']); a.deepEqual(filtrar(j, f({ filtro: 'classicos', console: 'PS2' }), L).map((x) => x.id), ['classico:ps2-1']);
+});

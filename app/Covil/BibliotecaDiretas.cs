@@ -24,7 +24,7 @@ sealed partial class Biblioteca
 
     void IniciarDiretas()
     {
-        diretas.Add(avulsos = new Avulsos());
+        diretas.Add(avulsos = new Avulsos()); IniciarClassicos();
         gratis = new Gratis(m => janela.NaTela(() => janela.Enviar(m)), () => meus.Nomes, (t, x) => janela.NaTela(() => { Aviso?.Invoke(t, x, "gratis"); ponte?.Avisar("gratis", new { titulo = t, texto = x }); }), n => precos?.Achar(n) ?? "");
         try { if (File.Exists(ArquivoTempos)) tempos = JsonSerializer.Deserialize<Dictionary<string, Horas>>(File.ReadAllText(ArquivoTempos)) ?? new(); } catch (Exception e) { Dados.Log("tempos: " + e.Message); }
         baixador = new Baixador(Direta, () => { MandarDownloads(); andamento.Enabled = baixador.Trabalhando; }, t => { _ = Ler(); if (!t.Atualizar) Pronto?.Invoke(t.Nome); });
@@ -65,8 +65,10 @@ sealed partial class Biblioteca
         foreach (var (id, o) in outros)
         {
             var t = tempos.GetValueOrDefault(id); cartoes.Add(new Cartao(id, o.Item.Nome, o.Loja.Chave, o.Posse != null, (int)(t?.Minutos ?? 0), t?.Ultima ?? 0, Caminho(id, false)));
+            var rom = o.Loja == classicos ? classicos.De(id) : null;
             l.Add(new
             {
+                console = rom?.Console.Curto ?? "", consoleNome = rom?.Console.Nome ?? "", nuvem = rom?.Nuvem ?? false,
                 id, nome = o.Item.Nome, loja = o.Loja.Nome, direta = Direto(o), programa = o.Item.Fora != "" && o.Posse == null ? "o app da Epic" : o.Loja.Programa, instalado = o.Posse != null, tamanho = Tamanho(o.Posse), minutos = (int)(t?.Minutos ?? 0), ultima = t?.Ultima ?? 0,
                 estudio = o.Item.Estudio, ano = o.Item.Ano, capa = Arte(id, UrlDaArte(o, false), false), larga = File.Exists(Caminho(id, true)) ? Endereco(id, true) : ""
             });
@@ -93,7 +95,7 @@ sealed partial class Biblioteca
         return "";
     }
 
-    object EstadoDasLojas() => diretas.Where(d => d != avulsos && (d.TemConta || d.Itens.Count > 0 || outros.Values.Any(o => o.Loja == d))).Select(d => new { conta = "", programa = !d.TemConta, chave = d.Chave, nome = d.Nome, conectada = d.Conectada, entrar = d.PrecisaEntrar, quando = d.Quando, total = d.TemConta ? d.Itens.Count : outros.Values.Count(o => o.Loja == d) }).ToList();
+    object EstadoDasLojas() => diretas.Where(d => d != avulsos && d != classicos && (d.TemConta || d.Itens.Count > 0 || outros.Values.Any(o => o.Loja == d))).Select(d => new { conta = "", programa = !d.TemConta, chave = d.Chave, nome = d.Nome, conectada = d.Conectada, entrar = d.PrecisaEntrar, quando = d.Quando, total = d.TemConta ? d.Itens.Count : outros.Values.Count(o => o.Loja == d) }).ToList();
 
     void MandarDownloads() => janela.Enviar(new
     {
@@ -186,9 +188,11 @@ sealed partial class Biblioteca
                         abrindoDireta = id; abriuEm = DateTime.Now; MandarRodando();
                         try
                         {
+                            if (Classico(id) && rodandoDireta != "" && Classico(rodandoDireta)) throw new Exception("Feche o clássico que está aberto primeiro");
                             if (baixador.De(id)?.Estado is "baixando" or "instalando") throw new Exception("O jogo está sendo atualizado");
                             await o.Loja.Jogar(o.Item.Id, o.Posse ?? throw new Exception("O jogo não está instalado"));
                         }
+                        catch (OperationCanceledException) { if (abrindoDireta == id) abrindoDireta = ""; janela.Enviar(new { tipo = "rodando", id = "", abrindo = "-" }); MandarRodando(); }
                         catch (Exception e)
                         {
                             if (abrindoDireta == id) abrindoDireta = "";

@@ -200,6 +200,10 @@ try {
   function JogaPortal { Set-ItemProperty 'HKCU:\Software\Valve\Steam' RunningAppID 620 -Type DWord; Start-Sleep 4; Set-ItemProperty 'HKCU:\Software\Valve\Steam' RunningAppID 0 -Type DWord }
   $av = 'C:\AvulsoTeste\Meu Jogo v1.2'; New-Item -ItemType Directory -Force $av | Out-Null; Copy-Item "$g\jogo.exe" "$av\MeuJogo.exe"; Copy-Item "$g\jogo.exe" "$av\unins000.exe"; (Get-Item $av).LastWriteTime = (Get-Date).AddMinutes(-5)
   $cj.ajustes | Add-Member -Force NoteProperty pasta_avulsos 'C:\AvulsoTeste'; [IO.File]::WriteAllText("$dados\config.json", ($cj | ConvertTo-Json -Depth 9 -Compress))
+  $cl = 'C:\ClassicosTeste\OneDrive\Classico'; New-Item -ItemType Directory -Force "$cl\Roms\nes", "$cl\Roms\PlayStation 2" | Out-Null # um jogo de NES feito aqui: só um laço sem fim
+  $rom = New-Object byte[] (16 + 16384 + 8192); 0x4E, 0x45, 0x53, 0x1A, 1, 1 | ForEach-Object { $i = 0 } { $rom[$i++] = $_ }; $rom[16] = 0x4C; $rom[17] = 0; $rom[18] = 0x80; foreach ($v in 0x3FFA, 0x3FFC, 0x3FFE) { $rom[16 + $v] = 0; $rom[17 + $v] = 0x80 }
+  [IO.File]::WriteAllBytes("$cl\Roms\nes\Jogo de Teste (USA).nes", $rom); [IO.File]::WriteAllText("$cl\Roms\PlayStation 2\Shadow of the Colossus (USA).iso", 'nada')
+  $cj.ajustes | Add-Member -Force NoteProperty pasta_classicos $cl; [IO.File]::WriteAllText("$dados\config.json", ($cj | ConvertTo-Json -Depth 9 -Compress))
   $ajuda = (& "$g\cliente.exe") -join ''; Exige ($ajuda -eq 'instalado, protocolo 1') 'a Ilhota consegue saber que o Covil está instalado'
   $n = (Linhas).Count; [IO.File]::WriteAllText("$g\pede.cmd", '"C:\GogTeste\cliente.exe" "{\"v\":1,\"id\":1,\"tipo\":\"resumo\"}" > C:\GogTeste\r1.txt'); $pc = Start-Process "$g\pede.cmd" -PassThru -WindowStyle Hidden; Exige ($pc.WaitForExit(40000)) 'o pedido não fica preso'; $r1 = Get-Content "$g\r1.txt" -Raw -Encoding UTF8; Exige ($r1 -match '"ok":true' -and $r1 -match '"recentes"') 'a ponte abre o Covil quieto e responde'
   [void](Espera 'na lista' $n 60); Start-Sleep 8
@@ -210,6 +214,13 @@ try {
   Exige (Espera 'loja: 8 jogos com pre' $n 30) 'baixou os preços da Loja'; Real 'loja'
   Exige (Espera 'avulso achado: Meu Jogo' 0 5) 'a pasta de avulsos entrou na biblioteca, com o nome limpo'; Real 'novo'
   VaiAoJogo 'Meu Jogo'; Aperta '.heroi .jogar'; Exige (Espera 'abriu: avulso:' $n 30) 'abriu o jogo avulso'; Exige ([bool](Get-Process MeuJogo -ErrorAction SilentlyContinue)) 'e é o programa certo, não o desinstalador'; Start-Process $exe; Start-Sleep 4; Aperta '.heroi .jogar'; Exige (Espera 'fechou: avulso:' $n 30) 'e fechou'
+  Exige (Espera 'clássicos: 2 jogos de 2 consoles' 0 20) 'leu os clássicos pelo nome da pasta'; Exige (Espera 'capas de clássicos: 1 de 2' 0 60) 'a capa de verdade veio do acervo aberto'
+  Real 'classicos'; $m = (Linhas).Count; VaiAoJogo 'Jogo de Teste'; Aperta '.heroi .jogar'; Start-Sleep 12; Foto '38-baixando-emulador'; Exige (Espera 'abriu: classico:nes' $m 240) 'baixou o RetroArch de verdade e abriu o jogo'; Start-Sleep 6; Foto '39-classico-aberto'
+  $sl = "$dados\classicos\saves\nes"; [IO.File]::WriteAllText("$sl\Jogo de Teste (USA).srm", 'save um'); Start-Process $exe; Start-Sleep 4; Aperta '.heroi .jogar'; Exige (Espera 'fechou: classico:nes' $m 40) 'fechou o clássico'
+  Exige (Espera 'save de clássico guardado' $m 20) 'o save subiu para a pasta da pessoa'; Exige ((Get-Content "$cl\Saves\nes\Jogo de Teste (USA).srm" -Raw) -eq 'save um') 'e é o save certo'
+  Start-Sleep 2; [IO.File]::WriteAllText("$sl\Jogo de Teste (USA).srm", 'save dois'); Real 'save-classico'; Exige ((Get-Content "$cl\Saves\nes\Jogo de Teste (USA).srm" -Raw) -eq 'save um' -and (Get-Content "$sl\Jogo de Teste (USA).srm" -Raw) -eq 'save um') 'voltou o save antigo nos dois lugares'
+  Exige (@(Get-ChildItem "$cl\Saves\nes\_versoes" -Recurse -Filter *.srm | Where-Object { (Get-Content $_.FullName -Raw) -eq 'save dois' }).Count -ge 1) 'e o mais novo ficou guardado'
+  $m = (Linhas).Count; Real 'emuladores'; [void](Espera 'emuladores conferidos' $m 420); Linhas | Select-Object -Skip $m | Where-Object { $_ -match 'emulador' } | ForEach-Object { Diz $_ }; Exige (-not (Linhas | Select-Object -Skip $m | Where-Object { $_ -match 'emulador falhou' })) 'todos os emuladores baixam do endereço oficial'
   Real 'bandeja'; Start-Sleep 2; Foto '37-bandeja'; Tecla '{DOWN}'; Start-Sleep 1; Foto '37b-bandeja'; Tecla '{ESC}'
   $o = Start-Process "$g\cliente.exe" 'ouvir 25' -PassThru -WindowStyle Hidden -RedirectStandardOutput "$g\eventos.txt"; Start-Sleep 2
   JogaPortal; Exige (Espera 'save guardado: Portal 2' $n 30) 'guardou o save sozinho ao fechar o jogo'
@@ -222,7 +233,7 @@ try {
   foreach ($x in @('s/0', 'mau'), @('covil.json', '{"v":1,"arquivos":{"s/0":"<home>/mau.txt"}}')) { $w = New-Object IO.StreamWriter $z.CreateEntry($x[0]).Open(); $w.Write($x[1]); $w.Dispose() }; $z.Dispose()
   Real 'mau'; Exige (-not (Test-Path "$env:USERPROFILE\mau.txt") -and [IO.File]::ReadAllText("$sv\a.sav") -eq 'um') 'o save adulterado não escreveu nada'
   $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = ''; Roda $exe '--fechar'
-  $cj = Get-Content "$dados\config.json" -Raw | ConvertFrom-Json; $cj.ajustes.pasta_saves = ''; $cj.ajustes.pasta_avulsos = ''; [IO.File]::WriteAllText("$dados\config.json", ($cj | ConvertTo-Json -Depth 9 -Compress)); Remove-Item 'C:\NuvemTeste' -Recurse; Start-Process $exe; Start-Sleep 5
+  $cj = Get-Content "$dados\config.json" -Raw | ConvertFrom-Json; $cj.ajustes.pasta_saves = ''; $cj.ajustes.pasta_avulsos = ''; $cj.ajustes.pasta_classicos = '-'; [IO.File]::WriteAllText("$dados\config.json", ($cj | ConvertTo-Json -Depth 9 -Compress)); Remove-Item 'C:\NuvemTeste' -Recurse; Start-Process $exe; Start-Sleep 5
   Remove-Item $ku, $ke -Recurse; Remove-Item 'C:\UbiTeste', 'C:\EaTeste', "$env:LOCALAPPDATA\Ubisoft Game Launcher" -Recurse
   Stop-Process $srv.Id -ErrorAction SilentlyContinue; Roda $exe '--fechar'; Remove-Item "$dados\dev.txt", "$dados\lojas-teste.txt"; Remove-Item "$dados\ferramentas-teste" -Recurse; Start-Process $exe; Start-Sleep 5
   Diz "listas: $(Test-Path "$dados\listas.json")"

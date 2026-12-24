@@ -282,3 +282,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; user-s
 .estilos { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; } .cv .estilos button { position: relative; height: 96px; border-radius: 14px; overflow: hidden; background: var(--card2); text-align: left; } .estilos img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .estilos button::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(6,7,10,.86), rgba(6,7,10,.18) 75%); transition: opacity .15s; } .estilos button:hover::after { opacity: .75; } .estilos b { position: absolute; z-index: 1; left: 14px; right: 14px; bottom: 11px; color: #fff; font: 700 16px/1.15 'Space Grotesk', sans-serif; }
 .ativa-em { display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; width: 100%; }
+/* clássicos */
+.linha small .nao { color: #FFB59E; font-weight: 600; display: inline; }
+.lojinhas.texto { font-size: 11px; font-weight: 700; line-height: 15px; padding: 3px 7px; } .consoles { row-gap: 8px; }
+.cenas { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; } .cenas > div { border-radius: 18px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; } .cenas img { width: 100%; height: 100%; object-fit: contain; }

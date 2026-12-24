@@ -21,6 +21,8 @@ static class Ajustes
     public static bool SavesAuto => Sim("saves", true);
     public static string PastaDosSaves { get => Texto("pasta_saves", ""); set => Guardar("pasta_saves", value); } // vazio: desligado, até a pessoa escolher
     public static string PastaAvulsos { get => Texto("pasta_avulsos", ""); set => Guardar("pasta_avulsos", value); }
+    public static string PastaClassicos { get => Texto("pasta_classicos", ""); set => Guardar("pasta_classicos", value); } // vazio: procura; "-": a pessoa desligou
+    public static string Emulador(string emu) => Texto("emulador_" + emu, ""); public static void PorEmulador(string emu, string exe) => Guardar("emulador_" + emu, exe);
     static void Guardar(string chave, string valor) { var c = Dados.LerConfig(); if (c["ajustes"] is not JsonObject a) c["ajustes"] = a = new JsonObject(); a[chave] = valor; Dados.SalvarConfig(c); }
 
     // Onde ficam os jogos que o Covil baixa. Sem escolha: pasta Jogos no disco com mais espaço livre.

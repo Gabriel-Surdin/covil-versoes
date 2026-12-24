@@ -69,7 +69,7 @@
   const chaveDoNome = (n) => simples(n).replace(/[^\p{L}\p{Nd}]/gu, '');
   function juntar(jogos, versoes) {
     const g = new Map(), nota = (j) => (j.instalado ? 1e12 : 0) + (j.ultima || 0);
-    for (const j of jogos) { const k = chaveDoNome(j.nome) || j.id, l = g.get(k); if (!l) g.set(k, [j]); else l.push(j); }
+    for (const j of jogos) { const k = j.console ? j.id : chaveDoNome(j.nome) || j.id, l = g.get(k); if (!l) g.set(k, [j]); else l.push(j); }
     const r = [];
     for (const [k, l] of g) {
       if (l.length === 1 || new Set(l.map((j) => j.loja)).size < l.length) { r.push(...l); continue; } // dois na mesma loja são jogos diferentes
@@ -93,11 +93,12 @@
   function centavos(t) { const s = String(t || '').replace(/[^\d,.]/g, ''), p = s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : /\.\d{3}(\.|$)/.test(s) ? s.replace(/\./g, '') : s, n = parseFloat(p); return Number.isFinite(n) && n > 0 ? Math.min(1e7, Math.round(n * 100)) : 0; }
 
   // Filtros e ordem da biblioteca
+  const noDisco = (j) => j.instalado ? (j.nuvem ? 1 : 0) : 2; // 0 ocupa este disco, 1 fica na nuvem, 2 não instalado
   function filtrar(jogos, f, listas) {
     const tem = (c, j) => idsDe(j).some((i) => c.has(i)), esc = new Set(listas.escondidos), fav = new Set(listas.favoritos), cj = (listas.colecoes.find((c) => c.id === f.colecao) || {}).jogos, col = cj && new Set(cj), q = simples(f.texto);
-    const l = jogos.filter((j) => (f.filtro === 'escondidos' ? tem(esc, j) : !tem(esc, j)) && (f.filtro !== 'instalados' || j.instalado) && (f.filtro !== 'favoritos' || tem(fav, j)) && (!f.loja || j.loja === f.loja) && (!col || tem(col, j)) && (!q || simples(j.nome).includes(q)));
+    const l = jogos.filter((j) => (f.filtro === 'escondidos' ? tem(esc, j) : !tem(esc, j)) && (f.filtro !== 'instalados' || j.instalado && !j.console) && (f.filtro !== 'classicos' || j.console && (!f.console || j.console === f.console)) && (f.filtro !== 'favoritos' || tem(fav, j)) && (!f.loja || j.loja === f.loja) && (!col || tem(col, j)) && (!q || simples(j.nome).includes(q)));
     const nome = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
-    return l.sort({ recentes: (a, b) => b.ultima - a.ultima || nome(a, b), nome, horas: (a, b) => b.minutos - a.minutos || nome(a, b), tamanho: (a, b) => !!b.instalado - !!a.instalado || (a.instalado ? b.tamanho - a.tamanho : 0) || nome(a, b) }[f.ordem]);
+    return l.sort({ recentes: (a, b) => b.ultima - a.ultima || nome(a, b), nome, horas: (a, b) => b.minutos - a.minutos || nome(a, b), tamanho: (a, b) => noDisco(a) - noDisco(b) || (noDisco(a) ? 0 : b.tamanho - a.tamanho) || nome(a, b) }[f.ordem]);
   }
 
   // Cor da arte: o mesmo cálculo da Ilhota (surdin-shell, app.js). Vale a família de cor que mais aparece.
@@ -124,6 +125,6 @@
     return [a, b, b.map((x) => Math.round(x * .42))].map((c) => 'rgb(' + c.join(',') + ')');
   }
 
-  const api = { reais, centavos, juntar, idsDe, chaveDoNome, ate, horas, tamanho, dia, falta, filtrar, fundoDaArte, esc, simples, quando, destaque, textoAtualizacao };
+  const api = { reais, centavos, juntar, idsDe, chaveDoNome, ate, horas, tamanho, dia, falta, filtrar, noDisco, fundoDaArte, esc, simples, quando, destaque, textoAtualizacao };
   if (typeof module !== 'undefined') module.exports = api; else Object.assign(g, api);
 })(typeof window === 'undefined' ? globalThis : window);

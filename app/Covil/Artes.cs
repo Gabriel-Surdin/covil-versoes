@@ -19,6 +19,7 @@ sealed partial class Biblioteca
 
     string UrlDaArte((LojaDireta Loja, LojaDireta.Item Item, LojaDireta.Posse Posse) o, bool larga)
     {
+        if (o.Loja == classicos) return ""; // as capas dos clássicos vêm de outro lugar
         string propria = larga ? o.Item.Larga : o.Item.Capa; if (!o.Loja.BuscaArte && propria != "") return propria;
         var a = artes?.GetValueOrDefault(Chave(o.Item.Nome)); if (a == null) return o.Loja.BuscaArte ? "" : propria; // ainda vai procurar
         var f = a.Id > 0 ? SteamCatalogo.De(a.Id) : null; string u = larga ? f?.Larga : f?.Capa;
@@ -31,7 +32,7 @@ sealed partial class Biblioteca
         try
         {
             if (artes == null) try { artes = File.Exists(ArquivoArtes) ? JsonSerializer.Deserialize<Dictionary<string, Achado>>(File.ReadAllText(ArquivoArtes)) ?? new() : new(); } catch { artes = new(); }
-            var nomes = outros.Values.Where(o => o.Loja.BuscaArte || o.Item.Capa == "").Select(o => o.Item.Nome).Where(n => Chave(n) != "" && !(artes.TryGetValue(Chave(n), out var a) && (a.Id > 0 || DateTime.UtcNow - a.Quando < TimeSpan.FromDays(30)))).Distinct().ToList();
+            var nomes = outros.Values.Where(o => o.Loja != classicos && (o.Loja.BuscaArte || o.Item.Capa == "")).Select(o => o.Item.Nome).Where(n => Chave(n) != "" && !(artes.TryGetValue(Chave(n), out var a) && (a.Id > 0 || DateTime.UtcNow - a.Quando < TimeSpan.FromDays(30)))).Distinct().ToList();
             if (nomes.Count == 0) return;
             int n = 0;
             foreach (var nome in nomes)
