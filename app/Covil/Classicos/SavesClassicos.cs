@@ -17,6 +17,9 @@ static class SavesClassicos
     static void Copiar(string de, string para, bool agora = false) { Directory.CreateDirectory(Path.GetDirectoryName(para)); string t = para + ".covil-tmp"; File.Copy(de, t, true); File.Move(t, para, true); if (agora) File.SetLastWriteTimeUtc(para, DateTime.UtcNow); }
     static string Nova(string nuvem, string fim) { string v = Path.Combine(nuvem, "_versoes", DateTime.Now.ToString("yyyyMMdd-HHmmss")); for (int i = 0; Directory.Exists(v + "-" + fim); i++) v = Path.Combine(nuvem, "_versoes", DateTime.Now.AddSeconds(i + 1).ToString("yyyyMMdd-HHmmss")); return v + "-" + fim; }
 
+    // Já existe uma cópia igual entre as últimas versões?
+    static bool Guardado(string nuvem, string r, FileInfo f) { string v = Path.Combine(nuvem, "_versoes"); return Directory.Exists(v) && new DirectoryInfo(v).GetDirectories().OrderByDescending(d => d.Name).Take(12).Any(d => new FileInfo(Path.Combine(d.FullName, r)) is { Exists: true } x && Iguais(x, f)); }
+
     // Vale o arquivo mais novo de cada lado. Devolve se algo subiu para a nuvem.
     public static bool Sincronizar(string local, string nuvem, bool porArquivo)
     {
@@ -26,7 +29,7 @@ static class SavesClassicos
             foreach (var r in a.Keys.Union(b.Keys, StringComparer.OrdinalIgnoreCase).ToList())
             {
                 a.TryGetValue(r, out var l); b.TryGetValue(r, out var n); if (l != null && n != null && Iguais(l, n)) continue; bool subir = n == null || l != null && l.LastWriteTimeUtc > n.LastWriteTimeUtc; var perde = subir ? n : l;
-                if (perde != null) { if (antes == "") antes = Nova(nuvem, "antes"); Copiar(perde.FullName, Path.Combine(antes, r)); } // o que vai ser trocado
+                if (perde != null && !Guardado(nuvem, r, perde)) { if (antes == "") antes = Nova(nuvem, "antes"); Copiar(perde.FullName, Path.Combine(antes, r)); } // o que vai ser trocado
                 if (subir) { Copiar(l.FullName, Path.Combine(nuvem, r)); sobe.Add(r); } else Copiar(n.FullName, Path.Combine(local, r));
             }
             if (sobe.Count == 0) return false;

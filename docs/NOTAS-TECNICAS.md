@@ -133,3 +133,11 @@ Toda versão nova PRECISA mandar `pronta`, senão ela mesma se desfaz.
 - Novidades: `Noticias.cs` (ISteamNews, sem chave), 6 h na memória. Edições: `package_groups` da ficha da Steam + nomes parecidos na lista de preços.
 - Coletor: coluna 19 = estúdios (posição em `casas`); oferta ganhou o 8º campo, onde ativa (`drm`).
 - Menu da bandeja (`Contexto.Montar`): refeito ao abrir. Com `dev.txt`, a mensagem `menu-bandeja` abre para foto.
+
+## 0.10.0: Clássicos (`app/Covil/Classicos`)
+- `Consoles.cs`: tabela (emulador, núcleo, acervo de capas, extensões, BIOS, nomes de pasta aceitos). Id do jogo: `classico:<console>-<hash do nome do arquivo>`.
+- `LojaClassicos.cs`: pasta em `ajustes.pasta_classicos` (vazio = procura `Covil\Classico` nas nuvens; `-` = desligado). Lê `Roms\<console>`; PS3 e PS4 também em `<pasta dos jogos>\Classico`. Relê se uma pasta mudou ou a cada 10 min. Capas do libretro-thumbnails, montadas em 400x600 e 1600x900; tenta de novo em 7 dias.
+- `Emuladores.cs`: cópia própria em `%LOCALAPPDATA%\Covil\classicos\emuladores`, do endereço oficial; confere o SHA-256 quando o GitHub informa. `ajustes.emulador_<x>` = o da pessoa, que nunca é configurado nem tem save sincronizado. Se o site recusar, a tela oferece apontar o programa.
+- `SavesClassicos.cs`: vale o arquivo mais novo de cada lado, antes e depois de jogar; o que seria trocado vai para `_versoes`. Só apaga versões que ele mesmo criou (`-covil`, `-antes`, acima de 60). RetroArch: save por jogo. Os outros: cartão do console inteiro.
+- Clássico não conta como "já é seu" na Loja, não junta com o jogo de PC de mesmo nome e não entra no gosto.
+- Versão de teste menor ou igual à publicada se atualiza no meio do teste: subir `versao.txt` antes de testar.
