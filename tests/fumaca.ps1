@@ -1,4 +1,4 @@
-# Teste de verdade no Windows do GitHub: instala, abre, mexe na janela, atualiza para uma versão boa,
+﻿# Teste de verdade no Windows do GitHub: instala, abre, mexe na janela, atualiza para uma versão boa,
 # depois para uma quebrada (tem que voltar sozinha) e desinstala. Falha = o build falha.
 # Uso: tests/fumaca.ps1 -Instalador a.exe -Boa b.exe -Quebrada c.exe -Fotos pasta
 param([string]$Instalador, [string]$Boa, [string]$Quebrada, [string]$Fotos)
@@ -227,8 +227,7 @@ try {
   Real 'tv'; Roda $exe '--tv'; Start-Sleep 3; Foto '43-tv-pelo-atalho'; Exige ((Linhas)[-1..-6] -match ' modo tv$') 'o atalho --tv abre direto no Modo TV'; Real 'sai-tv'; Start-Sleep 2
   # botão direito no ícone da barra de tarefas: a lista é do Windows, então abre com o mouse de verdade
   Exige ((Linhas) -match 'barra de tarefas: \d+ jogos e 9 opções') 'a lista da barra de tarefas foi escrita'; Exige (-not ((Linhas) -match 'barra de tarefas: [^\d]')) 'e o Windows aceitou'
-  Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes; $b = [Windows.Automation.AutomationElement]::RootElement.FindFirst('Children', (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ClassNameProperty, 'Shell_TrayWnd'))).FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -match '^Covil' -and $_.Current.ControlType.ProgrammaticName -match 'Button' } | Select-Object -First 1
-  if ($b) { $r = $b.Current.BoundingRectangle; [J]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null; Start-Sleep 1; [J]::mouse_event(8, 0, 0, 0, 0); [J]::mouse_event(16, 0, 0, 0, 0); Start-Sleep 3; Foto '44-barra-de-tarefas'; Tecla '{ESC}'; Start-Sleep 1 } else { Diz 'não achei o ícone na barra' }
+  [J]::SetCursorPos(662, 1060) | Out-Null; Start-Sleep 1; [J]::mouse_event(8, 0, 0, 0, 0); [J]::mouse_event(16, 0, 0, 0, 0); Start-Sleep 3; Foto '44-barra-de-tarefas'; Tecla '{ESC}'; Start-Sleep 1
   Start-Process $exe '--ir downloads'; Exige (Espera 'pedido da barra: --ir downloads' 0 10) 'uma opção da lista chega ao Covil aberto'; Start-Sleep 2; Foto '44b-pedido'; $m = (Linhas).Count; Start-Process $exe '--jogar "avulso:nao-existe"'; Start-Sleep 2; Exige (@((Linhas)[$m..9999] -match 'abriu:').Count -eq 0) 'e um jogo que não existe não abre nada'
   Real 'bandeja'; Start-Sleep 2; Foto '37-bandeja'; Tecla '{DOWN}'; Start-Sleep 1; Foto '37b-bandeja'; Tecla '{ESC}'
   $o = Start-Process "$g\cliente.exe" 'ouvir 25' -PassThru -WindowStyle Hidden -RedirectStandardOutput "$g\eventos.txt"; Start-Sleep 2
