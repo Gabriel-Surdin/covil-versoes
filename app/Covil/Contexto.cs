@@ -24,13 +24,11 @@ sealed class Contexto : ApplicationContext
             janela.BeginInvoke(Ajustes.FecharDeVez ? Sair : janela.Esconder);
         };
 
-        var menu = new ContextMenuStrip { ShowImageMargin = false, Renderer = new MenuEscuro(), BackColor = MenuEscuro.Fundo, ForeColor = Color.White, Font = new Font("Segoe UI", 9.5f), Padding = new Padding(4) };
+        menu = new ContextMenuStrip { ShowImageMargin = false, Renderer = new MenuEscuro(), BackColor = MenuEscuro.Fundo, ForeColor = Color.White, Font = new Font("Segoe UI", 9.5f), Padding = new Padding(5) };
         menu.HandleCreated += (s, e) => { int redondo = 2; DwmSetWindowAttribute(menu.Handle, 33, ref redondo, 4); };
-        void Item(string nome, Action a) => menu.Items.Add(new ToolStripMenuItem(nome, null, (s, e) => a()) { Padding = new Padding(8, 6, 24, 6) });
-        Item("Abrir o Covil", () => janela.Mostrar());
-        Item("Ajustes", () => janela.Mostrar("ajustes"));
-        menu.Items.Add(new ToolStripSeparator());
-        Item("Sair do Covil", Sair);
+        menu.Opening += (s, e) => { Montar(); e.Cancel = false; };
+        menu.Opened += (s, e) => Esticar();
+        Montar();
 
         icone = new NotifyIcon { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath), Text = "Covil", ContextMenuStrip = menu, Visible = true };
         icone.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) janela.Mostrar(); };
@@ -50,6 +48,38 @@ sealed class Contexto : ApplicationContext
         if (!escondido) janela.Mostrar();
     }
 
+    // ---- menu do ícone: feito na hora de abrir, com os jogos de agora ----
+    readonly ContextMenuStrip menu;
+    void Montar()
+    {
+        foreach (ToolStripItem v in menu.Items) if (v.Tag is Image im) im.Dispose();
+        menu.Items.Clear(); float k = menu.DeviceDpi / 96f; var (aberto, recentes, gratis, baixando) = janela.Biblioteca.ParaMenu();
+        void Item(string nome, Action a, string capa = null, string fim = "")
+        {
+            var i = new ToolStripMenuItem(nome.Replace("&", "&&"), null, (s, e) => a()) { AutoSize = false, Size = new Size((int)(258 * k), (int)((capa == null ? 32 : 46) * k)), ShortcutKeyDisplayString = fim, AccessibleDescription = capa == null ? "" : "jogo" };
+            if (!string.IsNullOrEmpty(capa) && File.Exists(capa) && Covil.Lojas.SteamCatalogo.Pequena(capa, (int)(26 * k)) is { Length: > 0 } b) i.Tag = Image.FromStream(new MemoryStream(b));
+            menu.Items.Add(i);
+        }
+        void Risco() => menu.Items.Add(new ToolStripSeparator());
+        void Pedir(string acao, string id) => janela.Biblioteca.Pedido(new System.Text.Json.Nodes.JsonObject { ["acao"] = acao, ["id"] = id });
+        if (aberto != null) { Item("Parar " + aberto.Nome, () => Pedir("parar", aberto.Id), aberto.Capa); Risco(); }
+        else if (recentes.Count > 0) { foreach (var j in recentes) Item(j.Nome, () => Pedir("jogar", j.Id), j.Capa); Risco(); }
+        Item("Início", () => janela.Mostrar("inicio")); Item("Biblioteca", () => janela.Mostrar("biblioteca")); Item("Loja", () => janela.Mostrar("loja"));
+        Item("Grátis", () => janela.Mostrar("gratis"), null, gratis > 0 ? gratis.ToString() : ""); Item("Downloads", () => janela.Mostrar("downloads"), null, baixando); Risco();
+        Item("Ajustes", () => janela.Mostrar("ajustes")); Risco();
+        Item("Reiniciar o Covil", Reiniciar); Item("Sair do Covil", Sair);
+    }
+    // O Windows guarda uma faixa à direita para setas que aqui não existem: as linhas ocupam a largura toda
+    void Esticar() { int w = menu.ClientSize.Width - menu.Padding.Horizontal; if (w > 100) foreach (ToolStripItem i in menu.Items) if (i is ToolStripMenuItem && i.Width != w) i.Width = w; }
+    public void AbrirMenu() { var t = Screen.PrimaryScreen.WorkingArea; menu.Show(new Point(t.Right - 300, t.Bottom - 20), ToolStripDropDownDirection.AboveRight); }
+
+    void Reiniciar()
+    {
+        Dados.Log("reiniciando");
+        reabrir = true; Sair(); // Program.cs abre outra vez depois de soltar a trava de "só um aberto"
+    }
+    public static bool reabrir;
+
     public void Sair()
     {
         if (saindo) return;
@@ -67,14 +97,24 @@ sealed class Contexto : ApplicationContext
 sealed class MenuEscuro : ToolStripRenderer
 {
     public static readonly Color Fundo = Color.FromArgb(22, 22, 22);
-    static readonly Color Passando = Color.FromArgb(46, 46, 46);
+    static readonly Color Passando = Color.FromArgb(46, 46, 46), Fraco = Color.FromArgb(160, 160, 160);
 
     protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e) { using var b = new SolidBrush(Fundo); e.Graphics.FillRectangle(b, e.AffectedBounds); }
     protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
     {
-        using var b = new SolidBrush(e.Item.Selected ? Passando : Fundo);
-        e.Graphics.FillRectangle(b, new Rectangle(Point.Empty, e.Item.Size));
+        var g = e.Graphics; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; float k = g.DpiX / 96f; int h = e.Item.Height;
+        using (var f = new SolidBrush(Fundo)) g.FillRectangle(f, new Rectangle(Point.Empty, e.Item.Size));
+        if (e.Item.Selected) { using var p = Redondo(new RectangleF(0, 1, e.Item.Width - 1, h - 2), 7 * k); using var b = new SolidBrush(Passando); g.FillPath(b, p); }
+        if (e.Item.Tag is Image i) { float l = 24 * k, a = Math.Min(h - 8 * k, l * i.Height / i.Width); g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic; using var p = Redondo(new RectangleF(8 * k, (h - a) / 2, l, a), 4 * k); g.SetClip(p); g.DrawImage(i, 8 * k, (h - a) / 2, l, a); g.ResetClip(); }
     }
+    static System.Drawing.Drawing2D.GraphicsPath Redondo(RectangleF r, float d) { var p = new System.Drawing.Drawing2D.GraphicsPath(); d *= 2; p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90); p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90); p.CloseFigure(); return p; }
     protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e) { using var p = new Pen(Passando); e.Graphics.DrawLine(p, 8, e.Item.Height / 2, e.Item.Width - 8, e.Item.Height / 2); }
-    protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e) { e.TextColor = Color.White; base.OnRenderItemText(e); }
+    // O nome e, à direita, o número. O Windows chama uma vez para cada: aqui os dois saem de uma vez só
+    protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+    {
+        if (e.Item is not ToolStripMenuItem m) { base.OnRenderItemText(e); return; } if (e.Text != m.Text) return;
+        float k = e.Graphics.DpiX / 96f; int x = (int)((m.AccessibleDescription == "jogo" ? 42 : 12) * k), fim = (int)(10 * k); var r = new Rectangle(x, 0, m.Width - x - fim, m.Height); string n = m.ShortcutKeyDisplayString ?? "";
+        if (n != "") TextRenderer.DrawText(e.Graphics, n, m.Font, r, Fraco, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+        if (n != "") r.Width -= (int)(30 * k); TextRenderer.DrawText(e.Graphics, m.Text, m.Font, r, Color.White, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+    }
 }

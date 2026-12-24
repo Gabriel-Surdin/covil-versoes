@@ -12,9 +12,9 @@ using Covil.Lojas;
 
 namespace Covil;
 
-sealed class Precos
+sealed partial class Precos
 {
-    sealed class Jogo { public string Id; public int App; public string Nome; public string Chave; public bool Extra; public int Preco, Normal, Corte, Minimo, Ano, Tres, Pop, Nota, Votos, Dia; public string Loja, Foto = ""; public int[] Estilos = Array.Empty<int>(); public bool Adulto, Breve, SemPreco; public DateTime? Ate; }
+    sealed class Jogo { public string Id; public int App; public string Nome; public string Chave; public bool Extra; public int Preco, Normal, Corte, Minimo, Ano, Tres, Pop, Nota, Votos, Dia; public string Loja, Foto = ""; public int[] Estilos = Array.Empty<int>(), Casas = Array.Empty<int>(); public bool Adulto, Breve, SemPreco; public DateTime? Ate; }
     public sealed record Meu(HashSet<int> Apps, HashSet<string> Nomes, List<(int App, string Nome, int Minutos, long Ultima)> Jogados);
     sealed class Desejo { public string Id { get; set; } = ""; public int App { get; set; } public string Nome { get; set; } = ""; public int Alvo { get; set; } public DateTime Desde { get; set; } public int Avisado { get; set; } public bool DaSteam { get; set; } }
     sealed class Lista { public List<Desejo> Itens { get; set; } = new(); public HashSet<int> Fora { get; set; } = new(); }
@@ -26,7 +26,7 @@ sealed class Precos
     readonly Action<object> enviar; readonly Func<Meu> tenho; readonly Action<string, string> avisar;
     Dictionary<string, Jogo> jogos = new(); Dictionary<int, Jogo> porApp = new(); Dictionary<string, Jogo> porNome = new(); Dictionary<string, string> lojas = new();
     readonly Dictionary<string, (DateTime Quando, JsonObject Dados)> fatias = new(); Dictionary<string, List<(string Loja, string Url)>> links = new();
-    Dictionary<int, string> estilos = new(); Dictionary<int, double> raro = new(); List<string> vendidos = new();
+    Dictionary<int, string> estilos = new(); Dictionary<int, double> raro = new(); List<string> vendidos = new(), casas = new();
     readonly object trava = new(); Lista desejos = new(); DateTime quando, conferido; string etiqueta = ""; bool conferindo;
 
     public Precos(Action<object> enviar, Func<Meu> tenho, Action<string, string> avisar)
@@ -46,8 +46,9 @@ sealed class Precos
         {
             if (n is not JsonArray a || a.Count < 13) continue; int I(int i) => (int?)a[i] ?? 0; string id = (string)a[0], nome = (string)a[2]; if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(nome) || !Regex.IsMatch(id, "^[0-9a-f-]{8,40}$")) continue;
             l[id] = new Jogo { Id = id, App = I(1), Nome = nome, Chave = Chave(nome), Extra = I(3) == 1, Preco = I(4), Normal = I(5), Corte = I(6), Loja = lojas.GetValueOrDefault(I(7).ToString(), ""), Minimo = I(8), Ano = I(9), Tres = I(10), Pop = I(11), Ate = I(12) > 0 ? DateTimeOffset.FromUnixTimeSeconds(I(12)).UtcDateTime : null };
-            if (a.Count >= 19) { var j = l[id]; j.Foto = (string)a[13] ?? ""; j.Estilos = (a[14] as JsonArray ?? new()).Select(x => (int)x).ToArray(); j.Nota = I(15); j.Votos = I(16); j.Dia = I(17); j.Adulto = (I(18) & 1) != 0 || j.Estilos.Any(x => x is 9130 or 24904) || j.Votos < 20000 && j.Estilos.Take(4).Any(x => x is 12095 or 6650); /* hentai; ou jogo pequeno em que sexo e nudez são o principal */ j.Breve = (I(18) & 2) != 0; }
+            if (a.Count >= 19) { var j = l[id]; j.Foto = (string)a[13] ?? ""; j.Estilos = (a[14] as JsonArray ?? new()).Select(x => (int)x).ToArray(); j.Nota = I(15); j.Votos = I(16); j.Dia = I(17); j.Adulto = (I(18) & 1) != 0 || j.Estilos.Any(x => x is 9130 or 24904) || j.Votos < 20000 && j.Estilos.Take(4).Any(x => x is 12095 or 6650); /* hentai; ou jogo pequeno em que sexo e nudez são o principal */ j.Breve = (I(18) & 2) != 0; if (a.Count >= 20) j.Casas = (a[19] as JsonArray ?? new()).Select(x => (int)x).ToArray(); }
         }
+        casas = (o["casas"] as JsonArray ?? new()).Select(x => (string)x ?? "").ToList();
         estilos = (o["estilos"] as JsonObject ?? new()).Where(x => int.TryParse(x.Key, out _)).ToDictionary(x => int.Parse(x.Key), x => (string)x.Value ?? ""); vendidos = (o["vendidos"] as JsonArray ?? new()).Select(x => (string)x).ToList();
         raro = l.Values.SelectMany(j => j.Estilos).GroupBy(x => x).ToDictionary(g => g.Key, g => Math.Log((l.Count + 1.0) / g.Count())); // estilo que quase todo jogo tem diz pouco sobre o gosto
         jogos = l; porApp = new(); porNome = new(); quando = (DateTime?)o["quando"] ?? default;
@@ -83,7 +84,7 @@ sealed class Precos
     object Item(Jogo j, Meu t, Dictionary<string, Desejo> d, string porque = "", string larga = "")
     {
         var q = d.GetValueOrDefault(j.Id);
-        return new { id = j.Id, nome = j.Nome, preco = j.Preco, normal = j.Normal, corte = j.Corte, loja = j.Loja, selo = Selo(j.Preco, j.Normal, j.Minimo), ate = j.Ate, tenho = Tem(j, t), desejo = q != null, alvo = q?.Alvo ?? 0, imagem = FotoDe(j), larga, porque, semPreco = j.SemPreco, breve = j.Breve, estilos = j.Estilos.Take(3).Select(x => estilos.GetValueOrDefault(x, "")).Where(x => x != "") };
+        return new { id = j.Id, app = j.App, nome = j.Nome, preco = j.Preco, normal = j.Normal, corte = j.Corte, loja = j.Loja, selo = Selo(j.Preco, j.Normal, j.Minimo), ate = j.Ate, tenho = Tem(j, t), desejo = q != null, alvo = q?.Alvo ?? 0, imagem = FotoDe(j), larga, porque, semPreco = j.SemPreco, breve = j.Breve, estilos = j.Estilos.Take(3).Select(x => estilos.GetValueOrDefault(x, "")).Where(x => x != "") };
     }
     static bool Tem(Jogo j, Meu t) => j.App > 0 && t.Apps.Contains(j.App) || t.Nomes.Contains(j.Chave);
     Meu Meus() { var m = tenho(); return m with { Nomes = m.Nomes.Select(Chave).ToHashSet() }; }
@@ -98,23 +99,14 @@ sealed class Precos
         return new Jogo { Id = id, App = app, Nome = d.Nome, Chave = Chave(d.Nome), Preco = Math.Max(0, d.Preco), Normal = d.Normal, Corte = d.Preco >= 0 && d.Normal > d.Preco ? (int)Math.Round(100 - 100.0 * d.Preco / d.Normal) : 0, Loja = "Steam", SemPreco = d.Preco < 0, Breve = d.Breve, Adulto = d.Adulto };
     }
 
-    double Peso(int[] e, int i) => raro.GetValueOrDefault(e[i]) * (1 - i * .09);
-    // O que a pessoa gosta: os estilos dos jogos que ela mais jogou. Fica só neste PC
-    Dictionary<int, double> Gosto(Meu t)
-    {
-        var g = new Dictionary<int, double>();
-        foreach (var m in t.Jogados.Where(m => m.Minutos >= 60).OrderByDescending(m => m.Minutos).Take(25)) if (DoMeu(m.App, m.Nome) is { } j) { double p = Math.Log(1 + m.Minutos / 60.0); for (int i = 0; i < j.Estilos.Length; i++) g[j.Estilos[i]] = g.GetValueOrDefault(j.Estilos[i]) + p * (1 - i * .09); }
-        double n = Math.Sqrt(g.Sum(x => x.Value * x.Value)); return n > 0 ? g.ToDictionary(x => x.Key, x => x.Value / n) : g;
-    }
     Jogo DoMeu(int app, string nome) => (app > 0 ? porApp.GetValueOrDefault(app) : null) ?? porNome.GetValueOrDefault(Chave(nome));
-    double Combina(Jogo j, Dictionary<int, double> g) { double s = 0, n = 0; for (int i = 0; i < j.Estilos.Length; i++) { double p = Peso(j.Estilos, i); n += p * p; s += p * g.GetValueOrDefault(j.Estilos[i]); } return n > 0 ? s / Math.Sqrt(n) : 0; }
-
     static bool Bom(Jogo j) => j.Votos == 0 || j.Votos >= 300 && j.Nota >= 70; // sem ficha ainda, não dá para julgar
     bool Serve(Jogo j, Meu t) => !j.Extra && !j.Adulto && !j.Breve && j.Preco > 0 && !Tem(j, t);
     IEnumerable<Jogo> DaLista(string chave, Meu t)
     {
         var todos = jogos.Values.Where(j => Serve(j, t)); int hoje = (int)(DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 86400);
         if (chave == "vendidos") return vendidos.Select(x => jogos.GetValueOrDefault(x)).Where(j => j != null && Serve(j, t));
+        if (chave.StartsWith("estudio:")) { string q = Chave(chave[8..]); var n = casas.Select((c, i) => (c, i)).Where(x => Chave(x.c) == q).Select(x => x.i).ToHashSet(); return jogos.Values.Where(j => !j.Extra && !j.Adulto && j.Preco > 0 && j.Casas.Any(n.Contains)).OrderBy(j => j.Pop); }
         if (chave == "novidades") return todos.Where(j => j.Dia > hoje - 180 && j.Dia <= hoje && j.Votos >= 100 && j.Nota >= 70).OrderByDescending(j => j.Votos / (20.0 + hoje - j.Dia));
         if (chave == "minimo") return todos.Where(j => Bom(j) && j.Corte >= 20 && j.Minimo > 0 && j.Preco <= j.Minimo).OrderBy(j => j.Pop);
         if (chave.StartsWith("estilo:") && int.TryParse(chave[7..], out int e)) return todos.Where(j => Bom(j) && Array.IndexOf(j.Estilos, e) is >= 0 and < 5).OrderBy(j => j.Pop);
@@ -154,28 +146,20 @@ sealed class Precos
     async Task Montar()
     {
         var t = Meus(); var g = Gosto(t); var usados = new HashSet<string>(); List<Jogo> Usa(IEnumerable<Jogo> l, int n) { var x = l.Where(j => !usados.Contains(j.Id)).Take(n).ToList(); foreach (var j in x) usados.Add(j.Id); return x; }
-        var ofertas = DaLista("ofertas", t).ToList();
-        // em cima: o que combina com a pessoa e está em promoção; sem histórico de jogo, os mais queridos
-        var destaque = Usa(g.Count == 0 ? ofertas : ofertas.Where(j => j.Votos >= 1000 && j.Nota >= 80).OrderByDescending(j => Combina(j, g) * (1 + j.Corte / 250.0) * (1 + Math.Log10(j.Votos + 10) / 12)), 5);
-        string Porque(Jogo j) { var x = j.Estilos.Where(e => g.ContainsKey(e) && raro.GetValueOrDefault(e) > 1.2).OrderByDescending(e => g[e] * raro.GetValueOrDefault(e)).Take(2).Select(e => estilos.GetValueOrDefault(e, "")).Where(n => n != "").ToList(); return x.Count == 0 ? "" : "Porque você joga " + string.Join(" e ", x); }
-        var parecidos = new List<(string Jogo, List<Jogo> Itens)>(); var base_ = jogos.Values.Where(j => Serve(j, t) && j.Votos >= 500 && j.Nota >= 75).ToList();
-        foreach (var m in t.Jogados.Where(m => m.Ultima > 0 && m.Minutos >= 30).OrderByDescending(m => m.Ultima))
-        {
-            if (parecidos.Count == 3) break; if (DoMeu(m.App, m.Nome) is not { Estilos.Length: >= 3 } j || parecidos.Any(p => p.Jogo == m.Nome)) continue;
-            double n = Math.Sqrt(j.Estilos.Select((_, i) => Peso(j.Estilos, i)).Sum(p => p * p)); var perfil = j.Estilos.Select((e, i) => (e, p: Peso(j.Estilos, i) / n)).ToDictionary(x => x.e, x => x.p);
-            parecidos.Add((m.Nome, Usa(base_.OrderByDescending(x => Combina(x, perfil) * (1 + Math.Log10(x.Votos + 10) / 20)), 12)));
-        }
+        var meusJogos = Jogados(t); var (destaque, mais12) = Sugerir(t, g); foreach (var j in destaque.Concat(mais12)) usados.Add(j.Id);
+        var parecidos = PorqueJogou(t, meusJogos, Usa); _ = BuscarDlcs(t);
         var minimo = Usa(DaLista("minimo", t), 6); var novos = DaLista("novidades", t).Take(6).ToList(); var mais = DaLista("vendidos", t).Take(6).ToList();
         var q = Quero(); var quero = q.Values.Select(d => (d, j: Pegar(d.Id))).ToList();
         // o que ainda falta saber: a arte grande do destaque e as fichas dos desejos fora da lista de preços
-        var faltam = destaque.Take(1).Concat(quero.Where(x => x.j != null).Select(x => x.j).Concat(destaque).Concat(minimo).Concat(novos).Concat(mais).Where(j => j.Foto == "")).Select(j => j.App).Concat(quero.Where(x => x.j == null).Select(x => x.d.App)).Where(a => a > 0).Distinct().ToList();
+        var faltam = destaque.Take(1).Concat(quero.Where(x => x.j != null).Select(x => x.j).Concat(destaque).Concat(mais12).Concat(parecidos.SelectMany(p => p.Itens)).Concat(minimo).Concat(novos).Concat(mais).Where(j => j.Foto == "")).Select(j => j.App).Concat(quero.Where(x => x.j == null).Select(x => x.d.App)).Where(a => a > 0).Distinct().ToList();
         void Manda()
         {
             object I(Jogo j) => Item(j, t, q); if (quero.Any(x => x.j == null)) quero = quero.Select(x => (x.d, j: x.j ?? Pegar(x.d.Id))).ToList();
             var m = new
             {
-                tipo = "loja", tem = jogos.Count > 0, quando = quando == default ? (DateTime?)null : quando, steam = Steam.Pasta != "",
-                destaque = destaque.Select((j, i) => Item(j, t, q, g.Count > 0 ? Porque(j) : "", i == 0 && j.App > 0 ? SteamDetalhes.De(j.App)?.Larga ?? "" : "")).ToList(),
+                tipo = "loja", tem = jogos.Count > 0, quando = quando == default ? (DateTime?)null : quando, steam = Steam.Pasta != "", estudios = casas.Count > 0,
+                rodada = Vez, sugeridos = g.Count > 0 ? mais12.Select(I).ToList() : new(), dlcs = dlcs.Where(j => !Tem(j, t)).Select(I).ToList(),
+                destaque = destaque.Select((j, i) => Item(j, t, q, i == 0 ? Porque(j, meusJogos) : "", i == 0 && j.App > 0 ? SteamDetalhes.De(j.App)?.Larga ?? "" : "")).ToList(),
                 parecidos = parecidos.Where(p => p.Itens.Count >= 4).Select(p => new { jogo = p.Jogo, itens = p.Itens.Select(I).ToList() }).ToList(),
                 filas = new[] { ("vendidos", "Mais vendidos", mais), ("novidades", "Novidades", novos), ("minimo", "Menor preço da história", minimo) }.Where(x => x.Item3.Count >= 3).Select(x => new { chave = x.Item1, nome = x.Item2, itens = x.Item3.Select(I).ToList() }).ToList(),
                 estilos = EstilosDaLoja.Where(e => estilos.ContainsKey(e)).Select(e => new { id = e, nome = estilos[e] }).ToList(),

@@ -6,9 +6,9 @@ const Bib = {
   f: { filtro: 'todos', texto: '', colecao: '', loja: '' }, foco: '', jogo: '', rodando: '', abrindo: '', downloads: [], ocupado: {}, faltam: 0, lojas: [], info: null, cores: {}
 };
 try { Object.assign(Bib.ordemDesejos, JSON.parse(localStorage.getItem('desejos') || '{}')); } catch { }
-const ORDENS = { recentes: 'Jogados há pouco', nome: 'Nome', horas: 'Mais horas', tamanho: 'Maior tamanho' };
+const ORDENS = { recentes: 'Jogados há pouco', nome: 'Nome', horas: 'Mais horas', tamanho: 'Espaço em disco' };
 // O que demora mostra na hora que começou; o app avisa quando termina ("fim"), e o tempo limite evita botão preso
-const DEMORA = { conectar: 600, atualizar: 90, instalar: 10, desinstalar: 6, parar: 20, downloads: 4, info: 40, produto: 30, resgatar: 3, comprar: 3, nuvem: 300, 'save-guardar': 120, 'save-voltar': 300 };
+const DEMORA = { conectar: 600, atualizar: 90, instalar: 10, desinstalar: 6, parar: 20, downloads: 4, info: 40, produto: 30, resgatar: 3, comprar: 3, nuvem: 300, 'save-guardar': 120, 'save-voltar': 300, verificar: 4, 'ver-na-loja': 4, 'avulso-escolher': 900, 'avulso-pasta': 900 };
 const direta = (id) => !!(Bib.por[id] || {}).direta;
 function pedir(acao, id, certeza) {
   const k = acao + (id || ''), j = Bib.por[id];
@@ -32,7 +32,10 @@ const recentes = () => filtrar(Bib.jogos.filter((j) => j.ultima || j.instalado),
 const baixandoDe = (id) => Bib.downloads.find((d) => d.id === id);
 
 // ---------- pedaços ----------
-const capa = (j, cls = '', extra = '') => `<span class="capa ${cls}" ${extra}><span class="semcapa">${img(j.capa) ? '' : esc(j.nome)}</span>${img(j.capa, true)}${!j.instalado && !baixandoDe(j.id) ? `<span class="selo" data-instala="${esc(j.id)}" title="Instalar">${ic('download-simple', 16)}</span>` : ''}</span>`;
+// O símbolo branco da loja, pequeno, no canto da capa. Jogo em duas lojas mostra os dois
+const glifo = (l) => GLIFOS[l] ? `<svg viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="${esc(l)}"><path d="${GLIFOS[l]}"/></svg>` : '';
+const lojinhas = (j) => { const l = [...new Set(idsDe(j).map((i) => (Bib.por[i] || j).loja))].map(glifo).join(''); return l ? `<span class="lojinhas">${l}</span>` : ''; };
+const capa = (j, cls = '', extra = '') => `<span class="capa ${cls}" ${extra}><span class="semcapa">${img(j.capa) ? '' : esc(j.nome)}</span>${img(j.capa, true)}${lojinhas(j)}${!j.instalado && !baixandoDe(j.id) ? `<span class="selo" data-instala="${esc(j.id)}" title="Instalar">${ic('download-simple', 16)}</span>` : ''}</span>`;
 const pct = (d) => d.total ? Math.min(100, d.baixado / d.total * 100) : 0;
 function situacao(j) {
   if (Bib.rodando === j.id) return 'Jogando agora';
@@ -65,8 +68,8 @@ function telaInicio() {
   return `<div class="pag passa" style="justify-content:flex-end;gap:28px;padding:0 0 8px 8px"><div style="display:flex;align-items:flex-end;justify-content:space-between;gap:40px">
     <div class="col" style="gap:18px;max-width:760px"><h1 style="font-size:${j.nome.length > 26 ? 46 : 66}px">${esc(j.nome)}</h1>${meta([tempo(j), Bib.rodando === j.id ? 'Jogando agora' : dia(j.ultima), lojasDe(j)])}<div class="acoes">${botao(j)}${mais(j)}</div></div>
     <div class="col g8" style="width:290px;flex:none">${dj ? `<button class="nov sobre" data-ir="downloads">${img(dj.capa)}<span><b class="corta" style="display:block">${esc(dj.nome)}</b><small>${textoDl(d)}</small><span class="barra"><i style="width:${pct(d)}%"></i></span></span></button>` : ''}
-    ${!temConta() ? `<button class="nov sobre" data-ir="ajustes" data-parte="Lojas" style="padding:14px 16px">${ic('plus', 20)}<span><b>Conectar uma loja</b></span></button>` : ''}</div></div>
-    <div class="fileira">${l.map((x) => `<button class="capa ${x.id === j.id ? 'on' : ''}" data-k="${esc(x.id)}" data-abre="${esc(x.id)}" data-foco="${esc(x.id)}" aria-label="${esc(x.nome)}"><span class="semcapa">${img(x.capa) ? '' : esc(x.nome)}</span>${img(x.capa)}</button>`).join('')}</div></div>`;
+    ${!temConta() ? `<button class="nov sobre" data-ir="ajustes" data-parte="Lojas" style="padding:14px 16px">${ic('plus', 20)}<span><b>Conectar uma loja</b></span></button>` : ''}${blocoAvisos()}</div></div>
+    <div class="fileira">${l.map((x) => `<button class="capa ${x.id === j.id ? 'on' : ''}" data-k="${esc(x.id)}" data-abre="${esc(x.id)}" data-foco="${esc(x.id)}" aria-label="${esc(x.nome)}"><span class="semcapa">${img(x.capa) ? '' : esc(x.nome)}</span>${img(x.capa)}${lojinhas(x)}</button>`).join('')}</div></div>`;
 }
 
 // Quando as lojas foram perguntadas pela última vez, e o botão para perguntar agora
@@ -78,7 +81,7 @@ function telaBiblioteca() {
   const f = Bib.f, L = Bib.listas, q = (filtro) => filtrar(Bib.jogos, { filtro, texto: '', ordem: 'nome', colecao: '' }, L).length;
   const fs = [['todos', 'Todos'], ['instalados', 'Instalados'], ['favoritos', 'Favoritos']]; if (L.escondidos.length) fs.push(['escondidos', 'Escondidos']); else if (f.filtro === 'escondidos') f.filtro = 'todos';
   if (!Bib.jogos.length) return `<div class="pag passa ${Bib.chegou ? '' : 'espera'}"><div class="topo"><h1 class="t">Biblioteca</h1></div><div class="vazio">${ic('squares-four', 44)}<h2>${Bib.chegou ? 'Nenhum jogo ainda' : 'Procurando seus jogos…'}</h2>${Bib.chegou ? '<button class="bt p" data-ir="ajustes" data-parte="Lojas" style="margin-top:8px">Conectar uma loja</button>' : ''}</div></div>`;
-  return `<div class="pag"><div class="topo"><h1 class="t">Biblioteca</h1><div class="fontes">${fs.map(([k, n]) => `<button class="fonte ${f.filtro === k && !f.colecao ? 'ativa' : ''}" data-filtro="${k}">${n} <small>${q(k)}</small></button>`).join('')}</div>${conferida()}${Bib.faltam ? `<span class="ap" role="status">Trazendo mais ${Bib.faltam}…</span>` : ''}</div>
+  return `<div class="pag"><div class="topo"><h1 class="t">Biblioteca</h1><div class="fontes">${fs.map(([k, n]) => `<button class="fonte ${f.filtro === k && !f.colecao ? 'ativa' : ''}" data-filtro="${k}">${n} <small>${q(k)}</small></button>`).join('')}</div>${conferida()}<button class="bt" data-jogo="avulso-escolher" ${Bib.ocupado['avulso-escolher'] ? 'disabled' : ''}>${ic('plus', 16)}Adicionar jogo</button>${Bib.faltam ? `<span class="ap" role="status">Trazendo mais ${Bib.faltam}…</span>` : ''}</div>
     <div class="lin"><label class="campo" style="width:230px">${ic('magnifying-glass', 16)}<input id="filtro" value="${esc(f.texto)}" placeholder="Filtrar por nome" aria-label="Filtrar por nome" autocomplete="off" spellcheck="false"></label>
       <button class="bt" data-menu="ordem">${ic('sort-ascending', 16)}${ORDENS[E.aj.ordem]}</button>${variasLojas() ? `<button class="bt" data-menu="loja">${ic('storefront', 16)}${esc(f.loja || 'Todas as lojas')}</button>` : ''}${L.colecoes.map((c) => `<button class="pil ${f.colecao === c.id ? 'ativa' : ''}" data-k="${esc(c.id)}" data-colecao="${esc(c.id)}">${esc(c.nome)}</button>`).join('')}<button class="bt q" data-k="nova" data-acao="nova-colecao" aria-label="Nova coleção" title="Nova coleção">${ic('plus', 16)}</button></div>
     <div class="rola" id="grade">${grade()}</div></div>`;
@@ -86,7 +89,8 @@ function telaBiblioteca() {
 function grade() {
   const l = filtrar(Bib.f.loja ? Bib.todos : Bib.jogos, { ...Bib.f, ordem: E.aj.ordem }, Bib.listas);
   if (!l.length) return `<div class="vazio" style="padding-top:70px"><h2>Nada por aqui.</h2><p>${Bib.f.colecao && !Bib.f.texto ? 'Clique com o botão direito num jogo e escolha “Pôr em coleção”.' : 'Nenhum jogo combina com o filtro.'}</p><button class="bt" data-acao="limpar-filtros" style="margin-top:8px">Mostrar todos</button></div>`;
-  return `<div class="grade">${l.map((j) => `<button class="item" data-k="${esc(j.id)}" data-abre="${esc(j.id)}" data-ctx="${esc(j.id)}">${capa(j, j.instalado ? '' : 'fora')}<span class="col"><b>${esc(j.nome)}</b><small class="corta">${esc(situacao(j))}</small></span></button>`).join('')}</div>`;
+  const porEspaco = E.aj.ordem === 'tamanho', dentro = porEspaco ? l.filter((j) => j.instalado) : [], soma = dentro.reduce((t, j) => t + j.tamanho, 0), faixa = (k, t, s) => `<h2 class="divide" data-k="${k}">${t}${s ? ` <small data-dado>${s}</small>` : ''}</h2>`;
+  return `<div class="grade">${l.map((j, i) => (dentro.length && i === 0 ? faixa('div-in', 'Instalados', tamanho(soma)) : porEspaco && i === dentro.length ? faixa('div-fora', 'Não instalados') : '') + `<button class="item" data-k="${esc(j.id)}" data-abre="${esc(j.id)}" data-ctx="${esc(j.id)}">${capa(j, j.instalado ? '' : 'fora')}<span class="col"><b>${esc(j.nome)}</b><small class="corta">${esc(porEspaco && j.instalado && !baixandoDe(j.id) ? tamanho(j.tamanho) || 'Medindo…' : situacao(j))}</small></span></button>`).join('')}</div>`;
 }
 
 function telaJogo() {
@@ -145,7 +149,7 @@ const ajusteLojas = () => {
     return linha(l.nome + (l.conta ? ', ' + esc(l.conta) : ''), l.entrar ? 'Pediu para entrar de novo' : l.conectada ? l.total + (l.total === 1 ? ' jogo' : ' jogos') + ', conferido ' + (quando(l.quando) || 'agora') : l.falta || '',
       `<span class="lin g8">${l.conectada && !l.entrar ? bt('atualizar', 'Atualizar', 'Atualizando…', '') : bt('conectar', l.entrar ? 'Entrar' : 'Conectar', 'Conectando…', 'p')}${l.conectada ? `<button class="bt" data-acao="desconectar" data-id="${l.chave}" data-nome="${l.nome}" aria-label="Desconectar ${l.nome}">Desconectar</button>` : ''}</span>`); }).join('')}</div>
     ${todas.every((l) => l.conectada || l.programa) ? '' : '<span class="ap">Você entra na página oficial da loja. O Covil não vê a sua senha.</span>'}
-    <div class="card">${chave('jogos', 'Atualizar os jogos sozinho', '')}${chave('gratis', 'Avisar jogo grátis', '')}${Bib.loja.tem ? chave('precos', 'Avisar bom preço', '') : ''}${Bib.gratis.epic || Bib.loja.tem ? linha('Comprar e resgatar', '', segs('resgatar', [['perguntar', 'Perguntar'], ['navegador', 'No navegador'], ['app', 'No app']])) : ''}</div>`;
+    <div class="card">${chave('jogos', 'Atualizar os jogos sozinho', '')}${chave('gratis', 'Avisar jogo grátis', '')}${Bib.loja.tem ? chave('precos', 'Avisar bom preço', '') : ''}${Bib.gratis.epic || Bib.loja.tem ? linha('Comprar e resgatar', '', segs('resgatar', [['perguntar', 'Perguntar'], ['navegador', 'No navegador'], ['app', 'No app']])) : ''}</div>${ajusteAvulsos()}`;
 };
 
 // ---------- cor e arte do fundo ----------
@@ -172,7 +176,11 @@ function itensDoJogo(j) {
   it.push(['folders', 'Pôr em coleção', () => caixaColecoes(j)]);
   it.push(['eye-slash', esc2 ? 'Mostrar na biblioteca' : 'Esconder', () => { const foi = alternar('escondidos', j); aviso(foi ? j.nome + ' foi escondido' : j.nome + ' voltou para a biblioteca', 'Desfazer', () => alternar('escondidos', j)); }]);
   for (const i of j.outras || []) { const o = Bib.por[i]; if (o) it.push(['storefront', 'Usar a versão ' + (['Prime', 'Xbox'].includes(o.loja) ? 'do ' : 'da ') + o.loja, () => usarVersao(o)]); }
-  if (j.instalado) it.push(['folder', 'Abrir pasta do jogo', () => pedir('pasta', j.id)], ['trash', 'Desinstalar', () => pedir('desinstalar', j.id)]);
+  if (Bib.loja.tem) it.push(['storefront', 'Ver na Loja', () => pedir('ver-na-loja', j.id)]);
+  if (j.instalado) it.push(['folder', 'Abrir pasta do jogo', () => pedir('pasta', j.id)]);
+  if (j.instalado && j.loja === 'Steam' && !rod) it.push(['shield-check', 'Verificar arquivos', () => pedir('verificar', j.id)]);
+  if (avulso(j)) it.push(['pencil-simple', 'Mudar o nome', () => renomearAvulso(j)], ['x', 'Tirar da biblioteca', () => tirarAvulso(j)]);
+  else if (j.instalado) it.push(['trash', 'Desinstalar', () => pedir('desinstalar', j.id)]);
   return it;
 }
 function caixaColecoes(j) {
@@ -225,7 +233,7 @@ const SELOS = { minimo: 'Menor preço da história', otimo: 'Ótimo preço', bom
 const LISTAS = { ofertas: 'Ofertas', novidades: 'Novidades', vendidos: 'Mais vendidos', minimo: 'Menor preço da história', 'preco:20': 'Até R$ 20', 'preco:50': 'Até R$ 50', 'preco:100': 'Até R$ 100' };
 const ORDENS_LOJA = { '': 'Mais procurados', gosto: 'Combina com você', barato: 'Menor preço', desconto: 'Maior desconto', nota: 'Mais bem avaliados', novos: 'Mais recentes', nome: 'Nome' };
 const ORDENS_DESEJOS = { '': 'Adicionados por último', barato: 'Menor preço', desconto: 'Maior desconto', nome: 'Nome' };
-const nomeDaLista = (c) => LISTAS[c] || ((Bib.loja.estilos || []).find((e) => 'estilo:' + e.id === c) || {}).nome || 'Loja';
+const nomeDaLista = (c) => LISTAS[c] || (c.startsWith('estudio:') ? c.slice(8) : '') || ((Bib.loja.estilos || []).find((e) => 'estilo:' + e.id === c) || {}).nome || 'Loja';
 const precoDe = (o) => o.semPreco ? `<small>${o.breve ? 'Ainda não lançou' : 'Sem preço no Brasil'}</small>` : `<span class="preco">${o.corte > 0 ? `<i>-${o.corte}%</i>` : ''}<b>${reais(o.preco)}</b>${o.corte > 0 && o.normal ? `<s>${reais(o.normal)}</s>` : ''}</span>`;
 const foto = (o) => `<span class="foto"><span class="semcapa">${img(o.imagem) ? '' : esc(o.nome)}</span>${img(o.imagem, true)}${o.tenho ? '<span class="faixa">Já é seu</span>' : o.selo === 'minimo' ? '<span class="faixa">Menor da história</span>' : ''}</span>`;
 const cartaoLoja = (o) => `<button class="cartao" data-k="${esc(o.id)}" data-produto="${esc(o.id)}">${foto(o)}<span class="corpo"><b class="nome corta" data-dado>${esc(o.nome)}</b><small class="corta" data-dado>${esc((o.estilos || []).join(', '))}</small><span class="pe">${precoDe(o)}${o.semPreco ? '' : `<small>${esc(o.loja)}</small>`}</span></span></button>`;
@@ -238,15 +246,18 @@ const vazioLoja = (t, bt = '') => `<div class="vazio" style="padding-top:70px"><
 function telaDestaques(L) {
   const D = L.destaque || [], par = L.parecidos || [], p = par.find((x) => x.jogo === Bib.parecido) || par[0], q = (L.desejos || []).filter((o) => !o.semPreco && o.corte > 0);
   return (D.length >= 5 ? `<section class="bento" data-k="topo">${D.slice(0, 5).map((o, i) => quadro(o, !i)).join('')}</section>` : D.length ? `<section class="grelha" data-k="topo">${D.map(cartaoLoja).join('')}</section>` : '')
+    + ((L.sugeridos || []).length ? fileira('sug', 'Escolhidos para você', L.sugeridos, `<button class="bt mini" data-acao="outras-sugestoes" ${Bib.trocando ? 'disabled' : ''}>${ic('shuffle', 14)}${Bib.trocando ? 'Trocando…' : 'Trocar'}</button>`) : '')
     + (p ? fileira('par:' + p.jogo, `Porque você jogou <span data-dado>${esc(p.jogo)}</span>`, p.itens, par.length > 1 ? `<span class="segs">${par.map((x) => `<button class="corta ${x === p ? 'ativa' : ''}" style="max-width:190px" aria-pressed="${x === p}" data-parecido="${esc(x.jogo)}" data-dado>${esc(x.jogo)}</button>`).join('')}</span>` : '') : '')
     + (q.length ? fileira('desejos', 'Da sua lista, em promoção', q, '<button class="bt mini" data-vista="desejos">Ver lista</button>') : '')
+    + ((L.dlcs || []).length >= 3 ? fileira('dlcs', 'DLCs dos seus jogos, em promoção', L.dlcs) : '')
     + ((L.filas || []).length ? `<section class="filas" data-k="filas">${L.filas.map((f) => `<div class="card fila" data-k="${f.chave}"><div class="titulo"><h2>${esc(f.nome)}</h2><span class="fim"><button class="bt mini" data-vista="${f.chave}" aria-label="Ver mais em ${esc(f.nome)}">Ver mais</button></span></div>${f.itens.map(posto).join('')}</div>`).join('')}</section>` : '')
     + ((L.estilos || []).length ? `<section class="col g12" data-k="estilos"><div class="titulo"><h2>Estilos</h2></div><div class="chips">${L.estilos.map((e) => `<button class="pil" data-vista="estilo:${e.id}">${esc(e.nome)}</button>`).join('')}</div></section>` : '');
 }
 const barraDaLista = (titulo, total, ordem, promo, soPromo) => `<div class="titulo"><h2>${esc(titulo)}</h2><span class="ap">${total === 1 ? '1 jogo' : total + ' jogos'}</span><span class="fim">${soPromo ? '' : `<button class="pil ${promo ? 'ativa' : ''}" data-acao="so-promo" aria-pressed="${!!promo}">Só em promoção</button>`}<button class="bt" data-menu="ordem-loja">${ic('sort-ascending', 16)}${ordem}</button></span></div>`;
 function telaLista(l) {
-  if (!l.itens) return '<div class="espera ap">Buscando…</div>';
-  return barraDaLista(nomeDaLista(l.chave), l.total, ORDENS_LOJA[l.ordem], l.promo, ['ofertas', 'minimo'].includes(l.chave)) + (l.itens.length ? `<div class="grelha">${l.itens.map(cartaoLoja).join('')}</div>${l.total > l.itens.length ? `<div class="lin" style="justify-content:center"><button class="bt" data-acao="mais-da-lista" ${l.pedindo ? 'disabled' : ''}>${l.pedindo ? 'Buscando…' : 'Mostrar mais'}</button></div>` : ''}` : vazioLoja('Nada em promoção aqui agora'));
+  const est = l.chave.startsWith('estudio:'), volta = est ? `<div><button class="bt solto" data-acao="voltar">${ic('caret-left', 15)}Voltar</button></div>` : '';
+  if (!l.itens) return volta + '<div class="espera ap">Buscando…</div>';
+  return volta + barraDaLista(nomeDaLista(l.chave), l.total, ORDENS_LOJA[l.ordem], l.promo, ['ofertas', 'minimo'].includes(l.chave)) + (l.itens.length ? `<div class="grelha">${l.itens.map(cartaoLoja).join('')}</div>${l.total > l.itens.length ? `<div class="lin" style="justify-content:center"><button class="bt" data-acao="mais-da-lista" ${l.pedindo ? 'disabled' : ''}>${l.pedindo ? 'Buscando…' : 'Mostrar mais'}</button></div>` : ''}` : vazioLoja(est && !l.promo ? 'Nenhum jogo à venda no Brasil' : 'Nada em promoção aqui agora'));
 }
 function telaDesejos(L) {
   const F = Bib.ordemDesejos, todos = L.desejos || [], preco = (o) => o.semPreco ? 1e9 : o.preco;
@@ -272,7 +283,7 @@ function andarTrilho(k, para) { const t = $(`[data-fila="${CSS.escape(k)}"]`); i
 function setasDosTrilhos(so) { for (const t of so ? [so] : document.querySelectorAll('#pag .trilho')) for (const b of t.parentElement.querySelectorAll('.seta')) { const fim = b.dataset.para === '1' ? t.scrollLeft + t.clientWidth > t.scrollWidth - 8 : t.scrollLeft < 8; if (b.disabled !== fim) b.disabled = fim; b.hidden = t.scrollWidth <= t.clientWidth + 8; } }
 let buscaT;
 function buscarLoja(q) { if (q.trim() && !Bib.busca.q) guardarLugar(); Bib.busca = { q: q.trim(), itens: q.trim() ? Bib.busca.itens : null }; lugar.loja = 0; const r = $('.rola'); if (r && Bib.busca.q) r.scrollTop = 0; desenhar(); clearTimeout(buscaT); if (Bib.busca.q) buscaT = setTimeout(() => mandar('jogo', { acao: 'loja-busca', id: Bib.busca.q }), 160); }
-function acharOferta(id) { const L = Bib.loja; for (const l of [L.desejos, L.destaque, ...(L.parecidos || []).map((s) => s.itens), ...(L.filas || []).map((s) => s.itens), Bib.lista.itens, Bib.busca.itens]) { const o = (l || []).find((x) => x.id === id); if (o) return o; } return null; }
+function acharOferta(id) { const L = Bib.loja; for (const l of [L.desejos, L.destaque, L.sugeridos, L.dlcs, ...(L.parecidos || []).map((s) => s.itens), ...(L.filas || []).map((s) => s.itens), Bib.lista.itens, Bib.busca.itens]) { const o = (l || []).find((x) => x.id === id); if (o) return o; } return null; }
 function abrirProduto(id) {
   guardarLugar(); const o = acharOferta(id) || {}, g = Bib.gratis.itens.find((x) => x.produto === id) || {}, antes = Bib.produto, novo = antes.id === id && antes.ofertas ? antes : { id, nome: o.nome || g.nome || (Bib.por[Bib.jogo] || {}).nome || '', tenho: o.tenho, desejo: o.desejo, alvo: o.alvo };
   if (E.tela === 'produto' && antes.id === id) return; Bib.proximo = novo; ir('produto', '', id); mandar('jogo', { acao: 'produto', id });
@@ -315,6 +326,12 @@ function tirarDesejo(id) {
   const d = Bib.loja.desejos || [], i = d.findIndex((x) => x.id === id), o = d[i]; if (!o) return; d.splice(i, 1); mandar('jogo', { acao: 'desejo', id, quer: false, alvo: 0 }); desenhar();
   aviso(o.nome + ' saiu da lista', 'Desfazer', () => { Bib.loja.desejos.splice(i, 0, o); mandar('jogo', { acao: 'desejo', id, quer: true, alvo: o.alvo }); desenhar(); });
 }
+// Direto do botão direito: põe ou tira sem abrir nada
+function trocarDesejo(o) {
+  if (o.desejo && (Bib.loja.desejos || []).some((x) => x.id === o.id)) return tirarDesejo(o.id);
+  const quer = !o.desejo, faz = (q) => { o.desejo = q; o.alvo = 0; if (Bib.produto.id === o.id) { Bib.produto.desejo = q; Bib.produto.alvo = 0; } marcarDesejo(acharOferta(o.id) || o, q, 0); mandar('jogo', { acao: 'desejo', id: o.id, quer: q, alvo: 0 }); desenhar(); };
+  faz(quer); aviso(o.nome + (quer ? ' entrou na lista de desejos' : ' saiu da lista'), 'Desfazer', () => faz(!quer));
+}
 function desejar(id, daLista) {
   const p = daLista || Bib.produto, manda = (quer, alvo) => { p.desejo = quer; p.alvo = alvo; marcarDesejo(acharOferta(id) || p, quer, alvo); mandar('jogo', { acao: 'desejo', id, quer, alvo }); desenhar(); }; if (!p.desejo) manda(true, 0);
   caixa('Na lista de desejos', `<label class="col g8"><span class="fr">Avisar quando custar até</span><span class="campo" style="height:48px"><input id="alvo" inputmode="decimal" value="${p.alvo ? (p.alvo / 100).toFixed(2).replace('.', ',') : ''}" placeholder="${p.minimo ? 'Menor da história, ' + reais(p.minimo) : 'Menor da história'}" aria-label="Avisar quando custar até" autocomplete="off"></span></label><div class="lin" style="justify-content:space-between"><button class="bt" id="tira">Tirar da lista</button><button class="bt p" id="ok">Pronto</button></div>`, (r) => {
@@ -340,7 +357,7 @@ function resgatar(id) {
 // ---------- mensagens do app ----------
 let lojaNoMenu = false, ultimaBib = '', ultimaGratis = '', ultimaLoja = '';
 const RECEBE_BIB = {
-  ...RECEBE_FICHA,
+  ...RECEBE_FICHA, ...RECEBE_AVISOS,
   biblioteca: (m) => {
     const t = JSON.stringify(m); if (t === ultimaBib) return; ultimaBib = t; // nada mudou: não redesenha
     Bib.chegou = true; Bib.faltam = m.faltam || 0; Bib.lojas = m.lojas || []; Bib.steam = m.steam;
@@ -351,7 +368,10 @@ const RECEBE_BIB = {
   downloads: (m) => { Bib.downloads = m.itens; for (const d of m.itens) if (Bib.ocupado['instalar' + d.id]) solta('instalar' + d.id); desenhar(); },
   rodando: (m) => { if (Bib.rodando === m.id && Bib.abrindo === m.abrindo) return; if (!m.id && Bib.rodando) solta('parar' + Bib.rodando); Bib.rodando = m.id; Bib.abrindo = m.abrindo; desenhar(); },
   gratis: (m) => { solta('resgatarconferir'); const t = JSON.stringify(m); if (t === ultimaGratis) return; ultimaGratis = t; Bib.gratis = m; desenhar(); },
-  loja: (m) => { const t = JSON.stringify(m); if (t === ultimaLoja) return; ultimaLoja = t; const novos = Bib.loja.quando !== m.quando; Bib.loja = m; if (!m.tem && E.tela === 'loja') E.tela = 'inicio'; if (novos && Bib.lista.chave) pedirLista(); if (['loja', 'produto', 'gratis'].includes(E.tela) || !lojaNoMenu !== !m.tem) desenhar(); lojaNoMenu = m.tem; },
+  loja: (m) => { const t = JSON.stringify(m); if (t === ultimaLoja) return; ultimaLoja = t;
+    // as sugestões mudaram sozinhas com a Loja aberta: troca só quando a pessoa sair e voltar, para nada pular na frente dela
+    if (Bib.trocando) { Bib.trocando = false; const r = $('.rola'); if (r && E.tela === 'loja') r.scrollTop = 0; } else if (Bib.loja.tem && m.tem && m.rodada !== Bib.loja.rodada && ['loja', 'produto'].includes(E.tela)) { Bib.lojaNova = m; const { destaque, sugeridos, parecidos, rodada } = Bib.loja; m = { ...m, destaque, sugeridos, parecidos, rodada }; } else Bib.lojaNova = null;
+    const novos = Bib.loja.quando !== m.quando; Bib.loja = m; if (!m.tem && E.tela === 'loja') E.tela = 'inicio'; if (novos && Bib.lista.chave) pedirLista(); if (['loja', 'produto', 'gratis'].includes(E.tela) || !lojaNoMenu !== !m.tem) desenhar(); lojaNoMenu = m.tem; },
   'loja-lista': (m) => { const l = Bib.lista; if (m.chave !== l.chave || m.ordem !== l.ordem || m.promo !== l.promo) return; l.itens = m.itens; l.total = m.total; l.pedindo = false; if (E.tela === 'loja') desenhar(); },
   'loja-busca': (m) => { if (m.q !== Bib.busca.q) return; Bib.busca = { q: m.q, itens: m.itens }; if (E.tela === 'loja') desenhar(); },
   produto: (m) => { solta('produto' + m.id); if (Bib.produto.id === m.id) { Bib.produto = m; desenhar(); } pedirFicha(m.app); },

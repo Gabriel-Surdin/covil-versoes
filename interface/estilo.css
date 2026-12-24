@@ -269,3 +269,11 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; user-s
 .analise p { white-space: pre-line; overflow-wrap: anywhere; } .analise p.seis { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
 .conquistas { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 8px; } .cv .conquistas .li img, .conquistas .vaga { width: 44px; height: 44px; border-radius: 9px; flex: none; } .conquistas .vaga { display: flex; align-items: center; justify-content: center; background: var(--card2); } .cv .conquistas .falta img { filter: grayscale(1); } .conquistas .falta { opacity: .72; } .conquistas .li > .cresce { overflow-wrap: anywhere; }
 .cv button.desejo:hover { background: var(--card2); } .cv button.desejo { width: 100%; padding: 10px 14px 10px 10px; background: var(--card); }
+/* o símbolo da loja no canto da capa */
+.lojinhas { position: absolute; z-index: 1; left: 7px; top: 7px; display: flex; gap: 5px; padding: 4px 5px; border-radius: 7px; background: rgba(8,8,10,.62); color: #fff; } .lojinhas svg { display: block; width: 13px; height: 13px; }
+.divide { grid-column: 1 / -1; font-size: 17px; margin-top: 8px; } .divide:first-child { margin-top: 0; } .divide small { font-weight: 500; font-size: 13px; color: var(--fraco); margin-left: 8px; }
+/* avisos do Início */
+.avisos { display: flex; flex-direction: column; gap: 6px; } .aviso-l { position: relative; } .aviso-l .nov { padding: 8px 40px 8px 8px; background: color-mix(in srgb, var(--lav) 74%, transparent); } .cv .aviso-l .nov:hover { background: color-mix(in srgb, var(--lav) 88%, transparent); }
+.aviso-l .nov img, .aviso-l .vaga { width: 40px; height: 40px; border-radius: 8px; flex: none; object-fit: cover; } .aviso-l .vaga { display: flex; align-items: center; justify-content: center; background: var(--card2); }
+.cv .aviso-l .bt.q { position: absolute; right: 6px; top: 50%; margin-top: -14px; width: 28px; height: 28px; min-height: 0; padding: 0; background: none; opacity: .6; } .cv .aviso-l .bt.q:hover { opacity: 1; background: var(--card2); }
+@media (max-height: 720px) { .aviso-l:nth-child(n+4) { display: none; } }

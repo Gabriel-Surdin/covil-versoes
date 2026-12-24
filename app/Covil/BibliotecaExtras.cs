@@ -16,7 +16,7 @@ sealed partial class Biblioteca
     void IniciarExtras()
     {
         precos = new Precos(m => janela.NaTela(() => janela.Enviar(m)), () => meus, (t, x) => janela.NaTela(() => { Aviso?.Invoke(t, x, "loja"); ponte?.Avisar("preco", new { titulo = t, texto = x }); }));
-        ponte = new Ponte(AtenderPonte);
+        precos.DlcsQueTenho = () => SteamConta.Donos.ToHashSet(); ponte = new Ponte(AtenderPonte);
     }
     public void Fechar() => ponte?.Parar();
 
@@ -52,6 +52,12 @@ sealed partial class Biblioteca
         {
             case "loja-busca": _ = precos.Buscar(id); return true;
             case "loja-lista": _ = precos.Listar(id, (string)m["ordem"] ?? "", (bool?)m["promo"] ?? false, (int?)m["n"] ?? 48); return true;
+            case "loja-girar": precos.Girar(true); return true;
+            case "ver-na-loja":
+                string vn = NomeDoJogo(id), vp = Numero(id) > 0 && precos.Achar(Numero(id)) is { Length: > 0 } v1 ? v1 : precos.Achar(vn); if (vp == "") Avisar("Não achei esse jogo na Loja"); else janela.Enviar(new { tipo = "abrir-produto", id = vp, nome = vn }); return true;
+            case "abrir-steam": if (int.TryParse(id, out int sa) && sa > 0) Gratis.Abrir("https://store.steampowered.com/app/" + sa + "/"); return true;
+            case "novidades": if (int.TryParse(id, out int na) && na > 0) _ = Task.Run(async () => { var l = await Noticias.De(na); janela.NaTela(() => janela.Enviar(new { tipo = "novidades", app = na, falhou = l == null, itens = l ?? new() })); }); return true;
+            case "abrir-novidade": _ = Task.Run(async () => { if (int.TryParse(id, out int xa) && (await Noticias.De(xa))?.FirstOrDefault(x => x.Url == (string)m["url"]) is { } n) Gratis.Abrir(n.Url); }); return true;
             case "loja-conferir": _ = precos.Conferir(true); return true;
             case "produto": _ = precos.Produto(id); return true;
             case "ficha": if (int.TryParse(id, out int fa) && fa > 0) _ = Ficha(fa); return true;
@@ -83,6 +89,22 @@ sealed partial class Biblioteca
                 return true;
         }
         return false;
+    }
+
+    // ---- novidades dos jogados há pouco, para o Início ----
+    async Task MandarNoticias()
+    {
+        var l = Unicos().Where(c => Numero(c.Id) > 0 && c.Ultima > 0).OrderByDescending(c => c.Ultima).Take(8).ToList(); if (l.Count == 0 || Aberto != "") return; var r = new List<(Cartao Jogo, Noticias.Uma N)>(); long limite = DateTimeOffset.Now.AddDays(-14).ToUnixTimeSeconds();
+        foreach (var c in l) if ((await Noticias.De(Numero(c.Id)))?.FirstOrDefault() is { } n && n.Quando > limite) r.Add((c, n));
+        janela.NaTela(() => janela.Enviar(new { tipo = "noticias", itens = r.OrderByDescending(x => x.N.Quando).Take(3).Select(x => new { id = x.Jogo.Id, app = x.N.App, titulo = x.N.Titulo, quando = x.N.Quando, patch = x.N.Patch }).ToList() }));
+    }
+
+    // ---- menu do ícone perto do relógio ----
+    public sealed record NoMenu(string Id, string Nome, string Capa);
+    public (NoMenu Aberto, List<NoMenu> Recentes, int Gratis, string Baixando) ParaMenu()
+    {
+        NoMenu M(Cartao c) => c == null ? null : new(c.Id, c.Nome, c.Capa); int dp = DownloadsDaPonte().Count;
+        return (M(cartoes.FirstOrDefault(c => c.Id == Aberto)), Unicos().Where(c => c.Instalado && c.Id != Aberto).OrderByDescending(c => c.Ultima).Take(5).Select(M).ToList(), gratis.Quantos(), dp == 0 ? "" : dp.ToString());
     }
 
     // ---- página do jogo ----

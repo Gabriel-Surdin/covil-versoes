@@ -42,7 +42,7 @@ sealed partial class Biblioteca
             comecou = true; relogio.Start(); _ = precos.Conferir(); _ = Task.Run(SteamCatalogo.EncolherAntigas); _ = Ler();
         }
         else Mandar();
-        MandarNuvens(); MandarAtualizando(); precos.PaginaPronta();
+        MandarNuvens(); MandarAvulsos(); MandarAtualizando(); _ = MandarNoticias(); precos.PaginaPronta();
     }
 
     // ---- leitura ----
@@ -181,6 +181,7 @@ sealed partial class Biblioteca
     {
         string acao = (string)m["acao"]; int id = Numero((string)m["id"]);
         if (PedidoExtra(acao, (string)m["id"] ?? "", m)) return;
+        if (PedidoAvulso(acao, (string)m["id"] ?? "", m)) return;
         if (PedidoDireta(acao, (string)m["id"] ?? "", m)) return;
         if (acao is not ("conectar" or "sair-da-conta" or "atualizar" or "downloads") && !jogos.ContainsKey(id)) return;
         switch (acao)
@@ -193,6 +194,7 @@ sealed partial class Biblioteca
                 if (Steam.Pedir("jogar", id)) { abrindo = id; abrindoDesde = DateTime.Now; MandarRodando(); } else SemSteam(acao, id); break;
             case "instalar": if (Steam.Pedir("instalar", id)) { } else SemSteam(acao, id); break;
             case "desinstalar": if (Steam.Pedir("desinstalar", id)) Avisar("Confirme na janela da Steam"); else SemSteam(acao, id); break;
+            case "verificar": if (Steam.Pedir("verificar", id)) Avisar("A Steam está conferindo os arquivos"); else SemSteam(acao, id); break;
             case "downloads": if (!Steam.Pedir("downloads")) SemSteam(acao, 0); break;
             case "pasta":
                 string p = jogos[id].Inst?.Pasta;

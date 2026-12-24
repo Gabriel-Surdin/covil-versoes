@@ -152,6 +152,7 @@ sealed class Janela : Form
             case "janela-minimizar": NaTela(() => WindowState = FormWindowState.Minimized); break;
             case "janela-tamanho": NaTela(() => WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized); break;
             case "janela-mover": NaTela(Arrastar); break;
+            case "menu-bandeja" when Dados.Dev: NaTela(contexto.AbrirMenu); break;
             case "janela-fechar": NaTela(Close); break;
             case "janela-borda": // puxar pela borda de cima, que a página cobre
                 NaTela(() => { if (WindowState == FormWindowState.Normal) { ReleaseCapture(); SendMessage(Handle, 0xA1, 12, IntPtr.Zero); } });

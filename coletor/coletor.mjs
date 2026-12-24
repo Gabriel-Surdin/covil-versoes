@@ -44,12 +44,13 @@ const ids = [...jogos.keys()];
 // 3. número de cada um na Steam (para capa, descrição e saber o que a pessoa já tem)
 try { for (const l of lotes(ids, 1000)) { const r = await pedir('/lookup/shop/61/id/v1', {}, l); for (const [id, v] of Object.entries(r || {})) { const a = (v || []).find((x) => /^app\/\d+$/.test(x)); if (a) jogos.get(id).app = +a.slice(4); } } } catch (e) { console.log('::warning::sem o número da Steam: ' + e.message); }
 // ficha curta de cada jogo: foto, estilos, nota, lançamento e se é adulto. Assim o Covil monta a Loja sem perguntar nada
-const fichas = new Map(), estilos = {}; let nomesDosEstilos = {};
+const casas = [], numCasa = new Map(), fichas = new Map(), estilos = {}; let nomesDosEstilos = {};
 try { nomesDosEstilos = Object.fromEntries((await steam(VITRINE + '/tagdata/populartags/brazilian')).map((x) => [x.tagid, x.name])); } catch (e) { console.log('::warning::sem o nome dos estilos: ' + e.message); }
 try {
-  for (const l of lotes([...new Set([...jogos.values()].map((g) => g.app).filter(Boolean))], 100)) for (const n of (await steam(STEAM + '/IStoreBrowseService/GetItems/v1/', { ids: l.map((appid) => ({ appid })), context: pt, data_request: { include_assets: true, include_release: true, include_reviews: true, include_tag_count: 8 } })).response?.store_items || []) {
+  for (const l of lotes([...new Set([...jogos.values()].map((g) => g.app).filter(Boolean))], 100)) for (const n of (await steam(STEAM + '/IStoreBrowseService/GetItems/v1/', { ids: l.map((appid) => ({ appid })), context: pt, data_request: { include_assets: true, include_release: true, include_reviews: true, include_basic_info: true, include_tag_count: 8 } })).response?.store_items || []) {
     if (!n || !n.appid || !n.name) continue; const a = n.assets || {}, r = n.reviews?.summary_filtered || {}, m = String(a.asset_url_format || ''), tg = (n.tags ? [...n.tags].sort((x, y) => (y.weight || 0) - (x.weight || 0)).map((x) => x.tagid) : n.tagids || []).filter((x) => nomesDosEstilos[x]).slice(0, 7);
-    fichas.set(n.appid, { nome: n.name, tipo: n.type, foto: m.startsWith(`steam/apps/${n.appid}/`) && a.header ? a.header : '', tags: tg, nota: r.percent_positive | 0, votos: r.review_count | 0, dia: Math.floor((n.release?.steam_release_date || 0) / 86400), marca: ((n.content_descriptorids || []).some((x) => x === 3 || x === 4) ? 1 : 0) + (n.release?.is_coming_soon ? 2 : 0) });
+    const casa = [...new Set([...(n.basic_info?.developers || []), ...(n.basic_info?.publishers || [])].map((x) => String(x?.name || '').trim()).filter(Boolean))].slice(0, 5).map((x) => { if (!numCasa.has(x)) { numCasa.set(x, casas.length); casas.push(x); } return numCasa.get(x); });
+    fichas.set(n.appid, { casa, nome: n.name, tipo: n.type, foto: m.startsWith(`steam/apps/${n.appid}/`) && a.header ? a.header : '', tags: tg, nota: r.percent_positive | 0, votos: r.review_count | 0, dia: Math.floor((n.release?.steam_release_date || 0) / 86400), marca: ((n.content_descriptorids || []).some((x) => x === 3 || x === 4) ? 1 : 0) + (n.release?.is_coming_soon ? 2 : 0) });
   }
 } catch (e) { console.log('::warning::fichas da Steam incompletas: ' + e.message); }
 // 4. preços
@@ -58,11 +59,11 @@ for (const l of lotes(ids, 200)) for (const p of await pedir('/games/prices/v3',
   const g = jogos.get(p.id); if (!g) continue; const f = fichas.get(g.app) || { tags: [] }; if (!g.nome) { if (!f.nome || f.tipo !== 0) continue; g.nome = f.nome; } if (f.tipo === 4) g.extra = 1;
   const of = (p.deals || []).filter((d) => d.shop && lojas.has(+d.shop.id) && d.price && d.price.currency === 'BRL' && /^https:\/\//.test(d.url || '')).map((d) => [+d.shop.id, cent(d.price), cent(d.regular), d.cut | 0, d.url, d.voucher || '', seg(d.expiry)]).sort((a, b) => a[1] - b[1]);
   if (!of.length) continue; const h = p.historyLow || {}, m = of[0]; (fatias[p.id.slice(-2)] ??= {})[p.id] = of;
-  indice.push([p.id, g.app || 0, g.nome, g.extra, m[1], m[2], m[3], m[0], cent(h.all), cent(h.y1), cent(h.m3), g.pop, g.soBusca ? 0 : m[6], f.foto || '', f.tags, f.nota || 0, f.votos || 0, f.dia || 0, f.marca || 0]); for (const x of f.tags) estilos[x] = nomesDosEstilos[x];
+  indice.push([p.id, g.app || 0, g.nome, g.extra, m[1], m[2], m[3], m[0], cent(h.all), cent(h.y1), cent(h.m3), g.pop, g.soBusca ? 0 : m[6], f.foto || '', f.tags, f.nota || 0, f.votos || 0, f.dia || 0, f.marca || 0, f.casa || []]); for (const x of f.tags) estilos[x] = nomesDosEstilos[x];
 }
 if (indice.length < (+process.env.MINIMO || 500)) throw new Error('Vieram poucos jogos (' + indice.length + '): não publico');
 const gravar = (f, o) => { fs.mkdirSync(path.dirname(path.join(SAIDA, f)), { recursive: true }); fs.writeFileSync(path.join(SAIDA, f), zlib.gzipSync(JSON.stringify(o), { level: 9 })); };
-gravar('indice.json.gz', { v: 1, quando: new Date().toISOString(), lojas: Object.fromEntries(lojas), estilos, vendidos: [...new Set(vendidos)].map((a) => deApp.get(a)).filter((x) => fatias[x?.slice(-2)]?.[x]), jogos: indice.sort((a, b) => a[11] - b[11]) });
+gravar('indice.json.gz', { v: 1, quando: new Date().toISOString(), lojas: Object.fromEntries(lojas), estilos, casas, vendidos: [...new Set(vendidos)].map((a) => deApp.get(a)).filter((x) => fatias[x?.slice(-2)]?.[x]), jogos: indice.sort((a, b) => a[11] - b[11]) });
 for (const [k, v] of Object.entries(fatias)) gravar('j/' + k + '.json.gz', v);
 fs.writeFileSync(path.join(SAIDA, 'LEIA-ME.md'), 'Preços para o Covil, atualizados sozinhos. Dados do [IsThereAnyDeal](https://isthereanydeal.com/), com permissão.\n');
-console.log(`${indice.length} jogos, ${Object.keys(fatias).length} arquivos, ${pedidos} pedidos, lojas: ${[...new Set(lojas.values())].join(', ')}, com número da Steam: ${indice.filter((i) => i[1]).length}, com ficha: ${indice.filter((i) => i[14].length).length}, com foto: ${indice.filter((i) => i[13]).length}, vendidos: ${vendidos.length}, novos: ${novos.length}`);
+console.log(`${indice.length} jogos, ${Object.keys(fatias).length} arquivos, ${pedidos} pedidos, lojas: ${[...new Set(lojas.values())].join(', ')}, com número da Steam: ${indice.filter((i) => i[1]).length}, com ficha: ${indice.filter((i) => i[14].length).length}, com foto: ${indice.filter((i) => i[13]).length}, com estúdio: ${indice.filter((i) => i[19].length).length}, vendidos: ${vendidos.length}, novos: ${novos.length}`);

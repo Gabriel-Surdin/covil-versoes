@@ -38,7 +38,7 @@ static class Program
         AppDomain.CurrentDomain.UnhandledException += (s, e) => Dados.Log("erro fatal: " + e.ExceptionObject);
 
         Dados.Log("abrindo o Covil " + Dados.Versao + (escondido ? " (escondido)" : ""));
-        try { Application.Run(new Contexto(escondido)); }
+        try { Application.Run(new Contexto(escondido)); if (Contexto.reabrir) { unica.ReleaseMutex(); unica.Dispose(); System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Dados.Programa, "Covil.exe")) { UseShellExecute = true }); } }
         catch (Exception e)
         {
             Dados.Log("erro ao abrir: " + e);

@@ -95,8 +95,9 @@ const guardarLugar = () => { const l = $('.rola'); if (l) lugar[ultima] = l.scro
 function ir(tela, parte, jogo) {
   if (tela === 'busca') return abrirBusca();
   if (!TELAS[tela]) return;
+  if (Bib.lojaNova && !['loja', 'produto'].includes(E.tela)) { Bib.loja = Bib.lojaNova; Bib.lojaNova = null; }
   guardarLugar(); pararVideo(); const novo = tela !== E.tela || (jogo && jogo !== (tela === 'produto' ? Bib.produto.id : Bib.jogo));
-  if (novo) { const f = document.activeElement; E.volta.push({ tela: E.tela, jogo: Bib.jogo, produto: Bib.produto, f: Bib.f, rola: lugar[ultima] || 0, foco: f && f.dataset ? f.dataset.k : '' }); if (E.volta.length > 30) E.volta.shift(); }
+  if (novo) { const f = document.activeElement; E.volta.push({ tela: E.tela, vista: Bib.vista, lista: Bib.lista, jogo: Bib.jogo, produto: Bib.produto, f: Bib.f, rola: lugar[ultima] || 0, foco: f && f.dataset ? f.dataset.k : '' }); if (E.volta.length > 30) E.volta.shift(); }
   if (avisoDe === tela) { $('#aviso').innerHTML = ''; avisoDe = ''; } // já chegou aonde o aviso levava
   E.tela = tela; if (jogo) { if (tela === 'produto') Bib.produto = jogo === (Bib.proximo || {}).id ? Bib.proximo : { id: jogo, nome: '' }; else Bib.jogo = jogo; } if (parte && AJUSTES[parte]) E.parte = parte;
   fecharBusca(); desenhar();
@@ -104,7 +105,7 @@ function ir(tela, parte, jogo) {
 // Volta para a tela de antes do jeito que ela estava: mesmo filtro, mesmo ponto, mesmo item
 function voltar() {
   const v = E.volta.pop(); if (!v) { if (['jogo', 'produto'].includes(E.tela)) { E.tela = E.tela === 'jogo' ? 'biblioteca' : 'loja'; desenhar(); } return; }
-  guardarLugar(); pararVideo(); E.tela = v.tela; Bib.jogo = v.jogo; Bib.produto = v.produto; Bib.f = v.f; lugar[onde()] = v.rola; desenhar();
+  guardarLugar(); pararVideo(); E.tela = v.tela; Bib.jogo = v.jogo; Bib.produto = v.produto; Bib.f = v.f; if (v.vista) { Bib.vista = v.vista; Bib.lista = v.lista; } lugar[onde()] = v.rola; desenhar();
   const e = v.foco && document.querySelector(`#pag [data-k="${CSS.escape(v.foco)}"]`); if (e) e.focus({ preventScroll: true });
 }
 // Mudou o que a lista mostra: começa do topo
@@ -124,7 +125,7 @@ function mudar(k, v) { E.aj[k] = v; mandar('ajuste', { chave: k, valor: v }); de
 // ---------- busca ----------
 function achados() {
   const q = simples(E.busca), t = menus().filter((m) => m && m[0] !== 'busca').map(([id, n, i]) => ({ n, s: 'Abrir', i, f: () => ir(id) }));
-  const a = [['Visual', 'Aparência'], ['Cor de destaque', 'Aparência'], ['Abrir com o Windows', 'Sistema'], ['Ao fechar a janela', 'Sistema'], ['Atualizar sozinho', 'Sistema'], ['Procurar atualização', 'Sistema'], ['Seus dados', 'Sistema'], ['Conectar uma loja', 'Lojas'], ['Atualizar os jogos sozinho', 'Lojas'], ['Avisar jogo grátis', 'Lojas'], ['Avisar bom preço', 'Lojas'], ['Saves na nuvem', 'Saves']].map(([n, p]) => ({ n, s: 'Em Ajustes, ' + p, i: 'gear-six', f: () => ir('ajustes', p) }));
+  const a = [['Visual', 'Aparência'], ['Cor de destaque', 'Aparência'], ['Abrir com o Windows', 'Sistema'], ['Ao fechar a janela', 'Sistema'], ['Atualizar sozinho', 'Sistema'], ['Procurar atualização', 'Sistema'], ['Seus dados', 'Sistema'], ['Conectar uma loja', 'Lojas'], ['Atualizar os jogos sozinho', 'Lojas'], ['Avisar jogo grátis', 'Lojas'], ['Avisar bom preço', 'Lojas'], ['Saves na nuvem', 'Saves'], ['Pasta de jogos avulsos', 'Lojas']].map(([n, p]) => ({ n, s: 'Em Ajustes, ' + p, i: 'gear-six', f: () => ir('ajustes', p) }));
   const g = (q ? filtrar(Bib.jogos, { filtro: 'todos', texto: q, ordem: 'recentes', colecao: '' }, Bib.listas) : recentes().slice(0, 4)).slice(0, 6).map((j) => ({ n: j.nome, s: j.instalado ? situacao(j) : 'Não instalado', capa: j.capa, i: 'game-controller', f: () => { fecharBusca(); abrirJogo(j.id); } }));
   return [...g, ...(q ? [...t, ...a].filter((x) => simples(x.n).includes(q)) : g.length ? [] : t)].slice(0, 7);
 }
@@ -161,6 +162,12 @@ function menu(x, y, titulo, itens) {
   m.querySelector('[data-item]').focus();
 }
 const MENUS = {
+  produto: (x, y, id) => {
+    const o = acharOferta(id) || (Bib.produto.id === id ? Bib.produto : null) || {}, g = Bib.gratis.itens.find((k) => k.produto === id), l = [['storefront', 'Abrir na Loja', () => abrirProduto(id)]];
+    if (o.nome && !o.tenho) l.push([o.desejo ? 'heart!' : 'heart', o.desejo ? 'Tirar dos desejos' : 'Pôr nos desejos', () => trocarDesejo(o)]);
+    if (o.app) l.push(['copy', 'Copiar link da Steam', () => navigator.clipboard.writeText('https://store.steampowered.com/app/' + o.app + '/').then(() => aviso('Link copiado'), () => aviso('Não consegui copiar'))], ['arrow-square-out', 'Abrir na Steam', () => mandar('jogo', { acao: 'abrir-steam', id: String(o.app) })]);
+    menu(x, y, o.nome || (g || {}).nome || 'Jogo', l);
+  },
   jogo: (x, y, id) => { const j = Bib.por[id]; if (j) menu(x, y, j.nome, itensDoJogo(j)); },
   loja: (x, y) => menu(x, y, 'Loja', ['', ...new Set(Bib.todos.map((j) => j.loja))].map((n) => [Bib.f.loja === n ? 'check' : 'storefront', n || 'Todas as lojas', () => filtro({ loja: n })])),
   estilos: (x, y) => menu(x, y, 'Estilos e preços', [...['preco:20', 'preco:50', 'preco:100'].map((k) => [k, LISTAS[k], 'tag']), ...(Bib.loja.estilos || []).map((e) => ['estilo:' + e.id, e.nome, 'game-controller'])].map(([k, n, i]) => [Bib.vista === k ? 'check' : i, n, () => verNaLoja(k)])),
@@ -176,6 +183,9 @@ const ACOES = {
   desconectar: (d) => caixa('Desconectar ' + esc(d.nome) + '?', '<p class="fr">Para ver a biblioteca inteira de novo, você vai precisar entrar na conta.</p><div class="lin" style="justify-content:flex-end"><button class="bt" data-acao="fechar-cima">Cancelar</button><button class="bt p" id="ok">Desconectar</button></div>', (r) => { r.querySelector('#ok').onclick = () => { fecharCima(); pedir('sair-da-conta', d.id); aviso(d.nome + ' desconectada'); }; r.querySelector('#ok').focus(); }),
   'todas-versoes': () => { Bib.todasVersoes = Bib.jogo; desenhar(); },
   'fonte-precos': () => mandar('jogo', { acao: 'fonte-precos' }),
+  'outras-sugestoes': () => { Bib.trocando = true; desenhar(); mandar('jogo', { acao: 'loja-girar' }); setTimeout(() => { if (Bib.trocando) { Bib.trocando = false; desenhar(); } }, 8000); },
+  'de-novo-novidades': () => { pedirNovidades(appDaTela()); desenhar(); },
+  'avulso-sem-pasta': () => { Av.pasta = ''; mandar('jogo', { acao: 'avulso-pasta-tirar' }); desenhar(); },
   tocar: () => { Fi.tocando = true; desenhar(); },
   'ler-tudo': () => { const a = appDaTela(); Fi.aberto[a] = !Fi.aberto[a]; desenhar(); },
   'mais-analises': () => { pedirAnalises(appDaTela(), true); desenhar(); },
@@ -200,6 +210,10 @@ document.addEventListener('click', (e) => {
   else if (d.jogo) pedir(d.jogo, d.id);
   else if (d.resgata) resgatar(d.resgata);
   else if (d.produto) abrirProduto(d.produto);
+  else if (d.dispensa) dispensar(d.dispensa);
+  else if (d.novidade) abrirNovidade(d.novidade);
+  else if (d.noticia) mandar('jogo', { acao: 'abrir-novidade', id: String(appDaTela()), url: d.noticia });
+  else if (d.estudio) { ir('loja'); verNaLoja('estudio:' + d.estudio); }
   else if (d.comprar) comprar(d.comprar);
   else if (d.deseja) desejar(d.deseja);
   else if (d.ficha) abrirAba(d.ficha);
@@ -227,7 +241,7 @@ document.addEventListener('keydown', (e) => {
     if ($('#cima').firstChild) return fecharCima();
     if (e.target.id === 'filtro') { e.target.value = ''; e.target.blur(); return filtro({ texto: '' }); }
     if (e.target.id === 'buscaloja') { e.target.value = ''; e.target.blur(); return buscarLoja(''); }
-    return ['jogo', 'produto'].includes(E.tela) ? voltar() : undefined;
+    return ['jogo', 'produto'].includes(E.tela) || E.tela === 'loja' && Bib.vista.startsWith('estudio:') ? voltar() : undefined;
   }
   if (['ArrowLeft', 'ArrowRight'].includes(e.key) && !$('#cima').firstChild && $('.palco') && !e.target.closest('input,video')) { const b = $('.palco .' + (e.key === 'ArrowRight' ? 'dir' : 'esq')); if (b) { e.preventDefault(); irMidia(+b.dataset.midia); } return; }
   const mi = document.activeElement && document.activeElement.closest('.menu');
@@ -241,7 +255,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('mouseup', (e) => { if (e.button === 3) { e.preventDefault(); if ($('#cima').firstChild) fecharCima(); else voltar(); } }); // botão Voltar do mouse
 document.addEventListener('contextmenu', (e) => {
   e.preventDefault(); if ($('#cima .veu')) return;
-  fecharCima(); const b = (document.elementFromPoint(e.clientX, e.clientY) || e.target).closest('[data-ctx],[data-abre],[data-colecao]'); if (!b) return;
+  fecharCima(); const b = (document.elementFromPoint(e.clientX, e.clientY) || e.target).closest('[data-ctx],[data-abre],[data-colecao],[data-produto]'); if (!b) return; if (b.dataset.produto) return MENUS.produto(e.clientX, e.clientY, b.dataset.produto);
   if (b.dataset.colecao) { const c = Bib.listas.colecoes.find((x) => x.id === b.dataset.colecao); if (c) menu(e.clientX, e.clientY, c.nome, itensDaColecao(c)); }
   else MENUS.jogo(e.clientX, e.clientY, b.dataset.ctx || b.dataset.abre);
 });

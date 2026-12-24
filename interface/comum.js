@@ -96,7 +96,7 @@
     const tem = (c, j) => idsDe(j).some((i) => c.has(i)), esc = new Set(listas.escondidos), fav = new Set(listas.favoritos), cj = (listas.colecoes.find((c) => c.id === f.colecao) || {}).jogos, col = cj && new Set(cj), q = simples(f.texto);
     const l = jogos.filter((j) => (f.filtro === 'escondidos' ? tem(esc, j) : !tem(esc, j)) && (f.filtro !== 'instalados' || j.instalado) && (f.filtro !== 'favoritos' || tem(fav, j)) && (!f.loja || j.loja === f.loja) && (!col || tem(col, j)) && (!q || simples(j.nome).includes(q)));
     const nome = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
-    return l.sort({ recentes: (a, b) => b.ultima - a.ultima || nome(a, b), nome, horas: (a, b) => b.minutos - a.minutos || nome(a, b), tamanho: (a, b) => b.tamanho - a.tamanho || nome(a, b) }[f.ordem]);
+    return l.sort({ recentes: (a, b) => b.ultima - a.ultima || nome(a, b), nome, horas: (a, b) => b.minutos - a.minutos || nome(a, b), tamanho: (a, b) => !!b.instalado - !!a.instalado || (a.instalado ? b.tamanho - a.tamanho : 0) || nome(a, b) }[f.ordem]);
   }
 
   // Cor da arte: o mesmo cálculo da Ilhota (surdin-shell, app.js). Vale a família de cor que mais aparece.

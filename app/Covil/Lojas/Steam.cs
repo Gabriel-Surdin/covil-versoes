@@ -133,7 +133,7 @@ static class Steam
     {
         string url = acao switch
         {
-            "jogar" => "steam://rungameid/" + id, "instalar" => "steam://install/" + id, "desinstalar" => "steam://uninstall/" + id,
+            "jogar" => "steam://rungameid/" + id, "instalar" => "steam://install/" + id, "desinstalar" => "steam://uninstall/" + id, "verificar" => "steam://validate/" + id,
             "downloads" => "steam://open/downloads", _ => null
         };
         if (url == null || Pasta == "") return false;

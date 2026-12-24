@@ -39,14 +39,14 @@ function ligarVideo() {
 
 // ---------- abas ----------
 function abasDaFicha(app, extras = []) {
-  const D = Fi.fichas[app], F = D && D.ficha, l = [['geral', 'Visão geral']]; if (F) { if (F.dlcs.length) l.push(['dlcs', 'DLCs', F.dlcs.length]); if (F.min || F.rec) l.push(['requisitos', 'Requisitos']); } if (D && D.votos >= 10) l.push(['analises', 'Análises']); if (D && D.conquistas) l.push(['conquistas', 'Conquistas', D.conquistas.feitas + '/' + D.conquistas.total]);
+  const D = Fi.fichas[app], F = D && D.ficha, l = [['geral', 'Visão geral']]; if (F) { if (F.dlcs.length) l.push(['dlcs', 'DLCs', F.dlcs.length]); if (F.min || F.rec) l.push(['requisitos', 'Requisitos']); } if (D && D.votos >= 10) l.push(['analises', 'Análises']); if (F && !F.base) l.push(['novidades', 'Novidades']); if (D && D.conquistas) l.push(['conquistas', 'Conquistas', D.conquistas.feitas + '/' + D.conquistas.total]);
   return l;
 }
 const abaAtual = (app) => { const a = Fi.aba[app] || 'geral'; return abasDaFicha(app).some((x) => x[0] === a) ? a : 'geral'; };
 function corpoDaFicha(app, reserva, curta) {
   const D = Fi.fichas[app], a = abaAtual(app), l = abasDaFicha(app);
   return `${l.length > 1 ? `<div class="chips abinhas">${l.map(([k, n, ct]) => `<button class="pil ${k === a ? 'ativa' : ''}" data-ficha="${k}" ${k === a ? 'aria-current="page"' : ''}>${n}${ct ? `<span class="ct">${ct}</span>` : ''}</button>`).join('')}</div>` : ''}
-    <div class="col g16" data-k="aba-${a}">${a === 'geral' ? galeria(app, reserva) + textoDaFicha(app, D, curta) : a === 'dlcs' ? abaDlcs(app) : a === 'requisitos' ? abaRequisitos(D) : a === 'analises' ? abaAnalises(app, D) : abaConquistas(D)}</div>`;
+    <div class="col g16" data-k="aba-${a}">${a === 'geral' ? galeria(app, reserva) + textoDaFicha(app, D, curta) : a === 'dlcs' ? abaDlcs(app) : a === 'requisitos' ? abaRequisitos(D) : a === 'analises' ? abaAnalises(app, D) : a === 'novidades' ? abaNovidades(app) : abaConquistas(D)}</div>`;
 }
 function textoDaFicha(app, D, curta) {
   const F = D && D.ficha; if (!F) return curta ? `<section class="card a"><h2>Sobre</h2><p data-dado>${esc(curta)}</p></section>` : '';
@@ -78,7 +78,7 @@ function abaConquistas(D) {
 }
 function abrirAba(k) {
   const a = appDaTela(); Fi.aba[a] = k; pararVideo();
-  if (k === 'dlcs' && !Fi.dlcs[a]) mandar('jogo', { acao: 'dlcs', id: String(a) }); if (k === 'analises') pedirAnalises(a);
+  if (k === 'dlcs' && !Fi.dlcs[a]) mandar('jogo', { acao: 'dlcs', id: String(a) }); if (k === 'analises') pedirAnalises(a); if (k === 'novidades') pedirNovidades(a);
   const r = $('.rola'), b = $('.abinhas'); desenhar(); if (r && b && b.offsetTop < r.scrollTop) r.scrollTop = b.offsetTop - 8;
 }
 function pedirAnalises(a, mais) { const A = Fi.analises[a + Fi.idioma]; if (A && !mais && !A.falhou) return; if (mais) A.pedindo = true; else delete Fi.analises[a + Fi.idioma]; mandar('jogo', { acao: 'analises', id: String(a), todas: Fi.idioma === 'todas', cursor: mais ? A.cursor : '' }); }
@@ -86,8 +86,8 @@ function pedirAnalises(a, mais) { const A = Fi.analises[a + Fi.idioma]; if (A &&
 // ---------- detalhes ao lado ----------
 const RECURSOS = [[2, 'Um jogador'], [1, 'Multijogador'], [36, 'Contra outros, on-line'], [38, 'Cooperativo on-line'], [39, 'Cooperativo na mesma tela'], [37, 'Contra outros, na mesma tela'], [22, 'Conquistas'], [23, 'Save na nuvem da Steam'], [44, 'Remote Play Together']];
 function detalhes(app, D, o = {}) {
-  const F = D && D.ficha; if (!F) return ''; const pc = seuPc(D), l = [['Desenvolvedor', F.devs.join(', ')], F.pubs.join() !== F.devs.join() && ['Distribuidora', F.pubs.join(', ')], ['Lançamento', F.lanc.replace(/\./g, '')], ['Português', { audio: 'Com dublagem', texto: 'Menus e legendas' }[F.portugues] || 'Não tem'], ['Controle', { full: 'Funciona bem', partial: 'Funciona em parte' }[F.controle]], F.metacritic && ['Metacritic', F.metacritic]].filter((x) => x && x[1]), rec = RECURSOS.filter(([i]) => F.recursos.includes(i)).map((x) => x[1]);
-  return `<section class="card a"><h2>Detalhes</h2><dl class="fatos">${D.votos >= 10 ? `<dt>Análises</dt><dd><button data-ficha="analises">${D.nota}% gostaram</button></dd>` : ''}${pc.curto ? `<dt>Seu PC</dt><dd><button data-ficha="requisitos">${pc.curto}</button></dd>` : ''}${l.map(([a, b]) => `<dt>${a}</dt><dd data-dado>${esc(b)}</dd>`).join('')}</dl>${o.estilos && o.estilos.length ? `<div class="etiquetas" data-dado>${o.estilos.map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : ''}${rec.length ? `<div class="etiquetas" data-dado>${rec.map((x) => `<span>${x}</span>`).join('')}</div>` : ''}${F.base ? `<div><button class="bt" data-produto="app:${F.base}">Ver o jogo base</button></div>` : ''}${o.produto ? `<div><button class="bt" data-produto="${esc(o.produto)}">${ic('storefront', 16)}Ver na Loja</button></div>` : ''}</section>`;
+  const F = D && D.ficha; if (!F) return ''; const pc = seuPc(D), l = [['Lançamento', F.lanc.replace(/\./g, '')], ['Português', { audio: 'Com dublagem', texto: 'Menus e legendas' }[F.portugues] || 'Não tem'], ['Controle', { full: 'Funciona bem', partial: 'Funciona em parte' }[F.controle]], F.metacritic && ['Metacritic', F.metacritic]].filter((x) => x && x[1]), casas = [['Desenvolvedor', F.devs], F.pubs.join() !== F.devs.join() && ['Distribuidora', F.pubs]].filter((x) => x && x[1].length), rec = RECURSOS.filter(([i]) => F.recursos.includes(i)).map((x) => x[1]);
+  return `<section class="card a"><h2>Detalhes</h2><dl class="fatos">${D.votos >= 10 ? `<dt>Análises</dt><dd><button data-ficha="analises">${D.nota}% gostaram</button></dd>` : ''}${pc.curto ? `<dt>Seu PC</dt><dd><button data-ficha="requisitos">${pc.curto}</button></dd>` : ''}${casas.map(([a, b]) => `<dt>${a}</dt><dd data-dado>${b.map((n) => Bib.loja.estudios ? `<button data-estudio="${esc(n)}">${esc(n)}</button>` : esc(n)).join(', ')}</dd>`).join('')}${l.map(([a, b]) => `<dt>${a}</dt><dd data-dado>${esc(b)}</dd>`).join('')}</dl>${o.estilos && o.estilos.length ? `<div class="etiquetas" data-dado>${o.estilos.map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : ''}${rec.length ? `<div class="etiquetas" data-dado>${rec.map((x) => `<span>${x}</span>`).join('')}</div>` : ''}${F.base ? `<div><button class="bt" data-produto="app:${F.base}">Ver o jogo base</button></div>` : ''}${o.produto ? `<div><button class="bt" data-produto="${esc(o.produto)}">${ic('storefront', 16)}Ver na Loja</button></div>` : ''}</section>`;
 }
 const RECEBE_FICHA = {
   ficha: (m) => { Fi.fichas[m.app] = m; delete Fi.limpo[m.app]; if (appDaTela() === m.app) desenhar(); },
