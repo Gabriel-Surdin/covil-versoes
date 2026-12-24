@@ -54,9 +54,20 @@ sealed class Gratis
         return "";
     }
 
+    // Na hora em que um jogo começa ou deixa de ser grátis (a Epic troca às 13:00), a lista muda e o Covil pergunta de novo;
+    // e repete depois de 2, 10 e 30 minutos, porque a loja às vezes demora a publicar os próximos. Chamado a cada batida.
+    DateTime olhou = DateTime.UtcNow; readonly List<DateTime> repetir = new();
+    public void Olhar()
+    {
+        var antes = olhou; var agora = olhou = DateTime.UtcNow; bool Passou(DateTime? d) => d > antes && d <= agora;
+        if (g.Lista.Any(o => Passou(o.De) || Passou(o.Ate))) { Dados.Log("grátis: mudou de hora"); repetir.Clear(); repetir.AddRange(new[] { 2, 10, 30 }.Select(m => agora.AddMinutes(m))); Mandar(); _ = Conferir(true); }
+        else if (repetir.RemoveAll(d => d <= agora) > 0) _ = Conferir(true);
+        else if (agora - g.Quando > TimeSpan.FromHours(1) && agora - tentou > TimeSpan.FromMinutes(10)) _ = Conferir();
+    }
+    DateTime tentou;
     public async Task Conferir(bool agora = false)
     {
-        if (conferindo || !agora && DateTime.UtcNow - g.Quando < TimeSpan.FromHours(3)) return; conferindo = true;
+        if (conferindo || !agora && DateTime.UtcNow - g.Quando < TimeSpan.FromHours(1)) return; conferindo = true; tentou = DateTime.UtcNow;
         try
         {
             var l = new List<Oferta>(); bool epic = false, outras = false;

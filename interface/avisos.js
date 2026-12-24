@@ -4,7 +4,7 @@ const Av = { noticias: [], news: {}, fora: new Set(), pasta: '' };
 try { JSON.parse(localStorage.getItem('avisos-fora') || '[]').forEach((x) => Av.fora.add(x)); } catch { }
 const chegou = (o) => !o.semPreco && (o.alvo ? o.preco <= o.alvo : o.corte > 0 && o.selo === 'minimo');
 function avisosDoInicio() {
-  const gr = Bib.gratis.itens.filter((o) => !o.tenho && !(o.de && new Date(o.de) > Date.now()) && !Av.fora.has('g' + o.id)), l = [];
+  const gr = gratisJa().filter((o) => !o.tenho && !Av.fora.has('g' + o.id)), l = [];
   for (const o of (Bib.loja.desejos || []).filter((x) => chegou(x)).slice(0, 2)) l.push({ k: 'p' + o.id + o.preco, t: o.nome, s: (o.selo === 'minimo' ? 'Menor preço da história: ' : 'Chegou no seu preço: ') + reais(o.preco), i: o.imagem, d: `data-produto="${esc(o.id)}"` });
   if (gr.length) l.push({ k: 'g' + gr.map((o) => o.id).join(), gr: gr.map((o) => 'g' + o.id), t: gr.length === 1 ? gr[0].nome : gr.length + ' jogos para resgatar', s: gr.length === 1 ? 'Grátis na ' + gr[0].loja : 'Grátis agora', i: gr[0].imagem, d: 'data-ir="gratis"' });
   for (const n of Av.noticias) { const j = Bib.por[n.id]; if (j) l.push({ k: 'n' + n.app + n.quando, t: n.titulo, s: j.nome, i: j.capa, d: `data-novidade="${esc(n.id)}"`, alta: true }); }

@@ -291,7 +291,7 @@ function abrirProduto(id) {
   if (E.tela === 'produto' && antes.id === id) return; Bib.proximo = novo; ir('produto', '', id); mandar('jogo', { acao: 'produto', id });
 }
 function compra(p) {
-  const gr = Bib.gratis.itens.find((o) => o.produto === p.id && !o.de && !o.tenho), l = p.ofertas || [], m = l[0], vai = (o) => Bib.ocupado['comprar' + o.loja];
+  const gr = gratisJa().find((o) => o.produto === p.id && !o.tenho), l = p.ofertas || [], m = l[0], vai = (o) => Bib.ocupado['comprar' + o.loja];
   const quer = p.tenho ? '' : `<button class="bt ${p.desejo ? 'on' : ''}" data-deseja="${esc(p.id)}" aria-pressed="${!!p.desejo}">${ic(p.desejo ? 'heart!' : 'heart', 16)}${p.desejo ? (p.alvo ? 'Quero por ' + reais(p.alvo) : 'Na lista de desejos') : 'Pôr nos desejos'}</button>`;
   const ativa = (o) => !o.ativa || o.ativa.toLowerCase().includes(o.loja.toLowerCase()) ? '' : /drm.?free/i.test(o.ativa) ? 'Baixa direto, sem ativar em loja' : 'Ativa na ' + esc(o.ativa.replace(/ (client|launcher|games launcher)$/i, ''));
   const dica = (o) => [o.cupom ? 'Com o cupom ' + esc(o.cupom) : '', o.ate ? (o.cupom ? 'até ' : 'Até ') + ate(o.ate) : ''].filter(Boolean).join(', ');
@@ -349,10 +349,13 @@ function desejar(id, daLista) {
 }
 
 // ---------- jogos grátis ----------
+// O relógio manda: o que venceu sai e o que começou entra, mesmo com a tela aberta e sem esperar o app
+const gratisJa = () => Bib.gratis.itens.filter((o) => !(o.de && new Date(o.de) > Date.now()) && !(o.ate && new Date(o.ate) <= Date.now()));
+let trocaT; function marcarTroca() { clearTimeout(trocaT); const p = Bib.gratis.itens.flatMap((o) => [o.de, o.ate]).filter(Boolean).map((d) => new Date(d) - Date.now()).filter((d) => d > 0).sort((a, b) => a - b)[0]; if (p < 864e5) trocaT = setTimeout(() => { desenhar(); marcarTroca(); }, p + 300); }
 function telaGratis() {
-  const G = Bib.gratis, topo = '<div class="topo"><h1 class="t">Grátis</h1></div>', agora = G.itens.filter((o) => !o.de).sort((a, b) => a.tenho - b.tenho), depois = G.itens.filter((o) => o.de);
-  if (!G.itens.length) return `<div class="pag passa ${G.chegou ? '' : 'espera'}">${topo}<div class="vazio">${ic('gift', 44)}<h2>${!G.chegou ? 'Procurando jogos grátis…' : G.falhou ? 'Sem internet agora' : 'Nenhum jogo grátis hoje'}</h2>${G.falhou ? `<button class="bt" data-jogo="resgatar" data-id="conferir" style="margin-top:8px" ${Bib.ocupado.resgatarconferir ? 'disabled' : ''}>${Bib.ocupado.resgatarconferir ? 'Procurando…' : 'Tentar de novo'}</button>` : ''}</div></div>`;
-  const naLoja = (o) => o.produto && Bib.loja.tem, cartao = (o) => { const vai = Bib.ocupado['resgatar' + o.id]; return `<div class="oferta" data-k="${esc(o.id)}"><${naLoja(o) ? `button data-produto="${esc(o.produto)}" aria-label="Ver ${esc(o.nome)} na loja"` : 'span'} class="larga"><span class="semcapa">${img(o.imagem) ? '' : esc(o.nome)}</span>${img(o.imagem, true)}</${naLoja(o) ? 'button' : 'span'}><b data-dado>${esc(o.nome)}</b><span class="lin" style="justify-content:space-between;flex-wrap:nowrap"><small>${esc(o.loja)}${o.de ? ', a partir de ' + ate(o.de) : o.ate ? ', até ' + ate(o.ate) : ''}</small>${o.tenho ? '<small>Já é seu</small>' : o.de ? '' : `<button class="bt" data-resgata="${esc(o.id)}" aria-label="Resgatar ${esc(o.nome)}" ${vai ? 'disabled' : ''}>${vai ? 'Abrindo…' : 'Resgatar'}</button>`}</span></div>`; };
+  const G = Bib.gratis, topo = '<div class="topo"><h1 class="t">Grátis</h1></div>', agora = gratisJa().sort((a, b) => a.tenho - b.tenho), depois = G.itens.filter((o) => o.de && new Date(o.de) > Date.now());
+  if (!agora.length && !depois.length) return `<div class="pag passa ${G.chegou ? '' : 'espera'}">${topo}<div class="vazio">${ic('gift', 44)}<h2>${!G.chegou ? 'Procurando jogos grátis…' : G.falhou ? 'Sem internet agora' : 'Nenhum jogo grátis hoje'}</h2>${G.falhou ? `<button class="bt" data-jogo="resgatar" data-id="conferir" style="margin-top:8px" ${Bib.ocupado.resgatarconferir ? 'disabled' : ''}>${Bib.ocupado.resgatarconferir ? 'Procurando…' : 'Tentar de novo'}</button>` : ''}</div></div>`;
+  const naLoja = (o) => o.produto && Bib.loja.tem, cartao = (o) => { const vai = Bib.ocupado['resgatar' + o.id]; return `<div class="oferta" data-k="${esc(o.id)}"><${naLoja(o) ? `button data-produto="${esc(o.produto)}" aria-label="Ver ${esc(o.nome)} na loja"` : 'span'} class="larga"><span class="semcapa">${img(o.imagem) ? '' : esc(o.nome)}</span>${img(o.imagem, true)}</${naLoja(o) ? 'button' : 'span'}><b data-dado>${esc(o.nome)}</b><span class="lin" style="justify-content:space-between;flex-wrap:nowrap"><small>${esc(o.loja)}${o.de && new Date(o.de) > Date.now() ? ', a partir de ' + ate(o.de) : o.ate ? ', até ' + ate(o.ate) : ''}</small>${o.tenho ? '<small>Já é seu</small>' : o.de && new Date(o.de) > Date.now() ? '' : `<button class="bt" data-resgata="${esc(o.id)}" aria-label="Resgatar ${esc(o.nome)}" ${vai ? 'disabled' : ''}>${vai ? 'Abrindo…' : 'Resgatar'}</button>`}</span></div>`; };
   return `<div class="pag">${topo}<div class="rola"><div class="col g30"><div class="ofertas">${agora.map(cartao).join('')}</div>${depois.length ? `<section class="col g12"><h2>Próximos</h2><div class="ofertas">${depois.map(cartao).join('')}</div></section>` : ''}<button class="ap fonte-dados" data-acao="fonte-gratis">Com dados do GamerPower.com</button></div></div></div>`;
 }
 function resgatar(id) {
@@ -375,7 +378,7 @@ const RECEBE_BIB = {
   },
   downloads: (m) => { Bib.downloads = m.itens; for (const d of m.itens) if (Bib.ocupado['instalar' + d.id]) solta('instalar' + d.id); desenhar(); },
   rodando: (m) => { if (Bib.rodando === m.id && Bib.abrindo === m.abrindo) return; if (!m.id && Bib.rodando) solta('parar' + Bib.rodando); Bib.rodando = m.id; Bib.abrindo = m.abrindo; desenhar(); },
-  gratis: (m) => { solta('resgatarconferir'); const t = JSON.stringify(m); if (t === ultimaGratis) return; ultimaGratis = t; Bib.gratis = m; desenhar(); },
+  gratis: (m) => { solta('resgatarconferir'); const t = JSON.stringify(m); if (t === ultimaGratis) return; ultimaGratis = t; Bib.gratis = m; marcarTroca(); desenhar(); },
   loja: (m) => { const t = JSON.stringify(m); if (t === ultimaLoja) return; ultimaLoja = t;
     // as sugestões mudaram sozinhas com a Loja aberta: troca só quando a pessoa sair e voltar, para nada pular na frente dela
     if (Bib.trocando) { Bib.trocando = false; const r = $('.rola'); if (r && E.tela === 'loja') r.scrollTop = 0; } else if (Bib.loja.tem && m.tem && m.rodada !== Bib.loja.rodada && ['loja', 'produto'].includes(E.tela)) { Bib.lojaNova = m; const { destaque, sugeridos, parecidos, rodada } = Bib.loja; m = { ...m, destaque, sugeridos, parecidos, rodada }; } else Bib.lojaNova = null;

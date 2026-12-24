@@ -109,6 +109,7 @@ sealed partial class Biblioteca
         if (mudouPendente) AvisarMudou();
         if (++batidas % 12 == 0 && janela.Visible) _ = ConferirInstalados();
         if (batidas == 1 || batidas % 240 == 0) { _ = gratis.Conferir(); _ = precos.Conferir(); }
+        gratis.Olhar();
         if (batidas % 120 == 0) { precos.Girar(false); _ = MandarNoticias(); }
         string id = rodandoDireta != "" ? rodandoDireta : abrindoDireta; if (id == "" || olhando) return;
         string pasta = outros.GetValueOrDefault(id).Posse?.Pasta ?? ""; olhando = true;
