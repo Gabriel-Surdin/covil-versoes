@@ -142,7 +142,7 @@ static class Emuladores
                 break;
             case "retroarch":
                 string est = Path.Combine(Base, "estados", c.Chave), sis = Path.Combine(Base, "bios"); Directory.CreateDirectory(est); Directory.CreateDirectory(sis);
-                File.WriteAllLines(Path.Combine(Base, "covil-retroarch.cfg"), new[] { $"savefile_directory = \"{save}\"", $"savestate_directory = \"{est}\"", $"system_directory = \"{sis}\"", "video_fullscreen = \"true\"", "network_cmd_enable = \"true\"", "network_cmd_port = \"55355\"", "pause_nonactive = \"true\"", "config_save_on_exit = \"false\"", "sort_savefiles_enable = \"false\"", "sort_savefiles_by_content_enable = \"false\"", "savestate_thumbnail_enable = \"true\"", "state_slot = \"0\"", "input_autodetect_enable = \"true\"", "input_menu_toggle_gamepad_combo = \"2\"" });
+                File.WriteAllLines(Path.Combine(Base, "covil-retroarch.cfg"), new[] { $"savefile_directory = \"{save}\"", $"savestate_directory = \"{est}\"", $"system_directory = \"{sis}\"", "video_fullscreen = \"true\"", "input_save_state = \"f2\"", "input_load_state = \"f4\"", "sort_savestates_enable = \"false\"", "sort_savestates_by_content_enable = \"false\"", "pause_nonactive = \"true\"", "config_save_on_exit = \"false\"", "sort_savefiles_enable = \"false\"", "sort_savefiles_by_content_enable = \"false\"", "savestate_thumbnail_enable = \"true\"", "state_slot = \"0\"", "input_autodetect_enable = \"true\"", "input_menu_toggle_gamepad_combo = \"2\"" });
                 break;
             case "dolphin":
                 Vazio(Path.Combine(d, "portable.txt")); string cf = Path.Combine(d, "User", "Config");

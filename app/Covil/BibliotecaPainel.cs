@@ -1,6 +1,4 @@
 // O que o botão Home faz e o que o painel por cima do jogo mostra e pede.
-using System.Net.Sockets;
-using System.Text;
 using System.Text.Json.Nodes;
 
 namespace Covil;
@@ -44,9 +42,10 @@ sealed partial class Biblioteca
                 bool salva = (bool?)m["salvar"] == true; string emu = Rapido(id); janela.Painel.Fechar(true); for (int i = 0; i < 20 && !janela.Painel.JogoNaFrente; i++) await Task.Delay(100); await Task.Delay(500); // o emulador volta do pause
                 try
                 {
-                    if (emu == "retroarch") { using var u = new UdpClient(); var b = Encoding.ASCII.GetBytes(salva ? "SAVE_STATE" : "LOAD_STATE"); await u.SendAsync(b, b.Length, "127.0.0.1", 55355); }
+                    if (!janela.Painel.JogoNaFrente) { Dados.Log("save rápido: o jogo não voltou para a frente"); break; } // a tecla iria para outro programa
+                    if (emu == "retroarch") global::Covil.Painel.Apertar((byte)(salva ? 0x71 : 0x73)); // F2 e F4
                     else if (emu == "pcsx2") global::Covil.Painel.Apertar((byte)(salva ? 0x70 : 0x72)); // F1 e F3
-                    Dados.Log("save rápido: " + (salva ? "guardar" : "voltar") + (janela.Painel.JogoNaFrente ? "" : ", mas o jogo não voltou para a frente"));
+                    Dados.Log("save rápido: " + (salva ? "guardar" : "voltar"));
                 }
                 catch (Exception e) { Dados.Log("save rápido: " + e.Message); }
                 break;

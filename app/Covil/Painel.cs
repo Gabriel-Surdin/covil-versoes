@@ -17,6 +17,7 @@ sealed class Painel : Form
     [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool liga);
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint f, UIntPtr x);
+    [DllImport("user32.dll")] static extern uint MapVirtualKey(uint c, uint t);
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int t);
 
     readonly Func<Task<CoreWebView2Environment>> ambiente; readonly Action<JsonObject> pedido; readonly System.Windows.Forms.Timer descartar = new() { Interval = 60000 }, vigia = new() { Interval = 200 }; bool firme; int fora;
@@ -59,8 +60,8 @@ sealed class Painel : Form
     public void Fechar(bool devolve) { if (!Aberto) return; Aberto = false; Controle.ComPainel = false; Hide(); if (web != null) web.Visible = false; if (devolve && jogo != IntPtr.Zero) Frente(jogo); descartar.Start(); Dados.Log("painel fechado"); }
     void Soltar() { pronta = false; var v = web; web = null; if (v == null) return; Controls.Remove(v); try { v.Dispose(); } catch { } }
 
-    // Tecla para o jogo que voltou para a frente (save rápido do PCSX2)
-    public static void Apertar(byte vk) { keybd_event(vk, 0, 0, UIntPtr.Zero); Thread.Sleep(60); keybd_event(vk, 0, 2, UIntPtr.Zero); }
+    // Tecla para o jogo que voltou para a frente (save rápido dos emuladores)
+    public static void Apertar(byte vk) { byte s = (byte)MapVirtualKey(vk, 0); keybd_event(vk, s, 0, UIntPtr.Zero); Thread.Sleep(90); keybd_event(vk, s, 2, UIntPtr.Zero); }
     // O Windows só deixa trocar a janela da frente para quem está nela: junta as duas por um instante
     public static void Frente(IntPtr h)
     {
