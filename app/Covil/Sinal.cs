@@ -14,11 +14,15 @@ static class Sinal
     static readonly List<(EventWaitHandle, RegisteredWaitHandle)> ouvindo = new();
 
     // O Covil aberto espera os sinais. (Eram mensagens de janela em difusão, que não chegavam à janela escondida.)
-    public static void Ouvir(Action mostrar, Action fechar, Action tv)
+    public static void Ouvir(Action mostrar, Action fechar, Action tv, Action<string> pedido)
     {
         void Um(string nome, Action a) { var e = Evento(nome); ouvindo.Add((e, ThreadPool.RegisterWaitForSingleObject(e, (_, _) => a(), null, Timeout.Infinite, false))); }
-        Um("Mostrar", mostrar); Um("Fechar", fechar); Um("Tv", tv);
+        Um("Mostrar", mostrar); Um("Fechar", fechar); Um("Tv", tv); Um("Pedido", () => { try { string p = File.ReadAllText(Recado); File.Delete(Recado); pedido(p); } catch (Exception e) { Dados.Log("pedido: " + e.Message); } });
     }
+
+    // O pedido do menu da barra de tarefas vai num arquivinho, e o sinal avisa que ele chegou
+    static readonly string Recado = Path.Combine(Dados.Pasta, "pedido.txt");
+    public static void Pedir(string p) { AllowSetForegroundWindow(-1); try { File.WriteAllText(Recado, p); using var e = Evento("Pedido"); e.Set(); } catch (Exception x) { Dados.Log("pedido: " + x.Message); } }
 
     public static void PedirParaMostrar(bool tv = false)
     {

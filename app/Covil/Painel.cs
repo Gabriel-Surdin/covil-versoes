@@ -60,6 +60,9 @@ sealed class Painel : Form
     public void Fechar(bool devolve) { if (!Aberto) return; Aberto = false; Controle.ComPainel = false; Hide(); if (web != null) web.Visible = false; if (devolve && jogo != IntPtr.Zero) Frente(jogo); descartar.Start(); Dados.Log("painel fechado"); }
     void Soltar() { pronta = false; var v = web; web = null; if (v == null) return; Controls.Remove(v); try { v.Dispose(); } catch { } }
 
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+    public static void Trazer(IntPtr h) { if (IsIconic(h)) ShowWindow(h, 9); Frente(h); }
     // Tecla para o jogo que voltou para a frente (save rápido dos emuladores)
     public static void Apertar(byte vk) { byte s = (byte)MapVirtualKey(vk, 0); keybd_event(vk, s, 0, UIntPtr.Zero); Thread.Sleep(90); keybd_event(vk, s, 2, UIntPtr.Zero); }
     // O Windows só deixa trocar a janela da frente para quem está nela: junta as duas por um instante

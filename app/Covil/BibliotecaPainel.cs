@@ -13,7 +13,14 @@ sealed partial class Biblioteca
     {
         if (janela.Painel.Aberto) { janela.Painel.Fechar(true); return; }
         if (janela.NaFrente) { janela.Enviar(new { tipo = "home" }); return; }
-        if (Aberto == "" || !Ajustes.BotaoHome) return; AbrirPainel();
+        if (!Ajustes.BotaoHome) return; if (Aberto != "") AbrirPainel(); else if (janela.Tv) janela.Mostrar(); // minimizado no Modo TV: volta
+    }
+    // Traz a janela do jogo para a frente; se não achar, tira o Covil do caminho
+    public async void VoltarAoJogo()
+    {
+        string pasta = PastaDoJogo(Aberto) ?? ""; IntPtr h = IntPtr.Zero;
+        try { h = await Task.Run(() => { var l = Processos.Na(pasta); var a = IntPtr.Zero; foreach (var p in l) { try { if (a == IntPtr.Zero) a = p.MainWindowHandle; } catch { } p.Dispose(); } return a; }); } catch { }
+        if (h != IntPtr.Zero) global::Covil.Painel.Trazer(h); if (h == IntPtr.Zero || janela.NaFrente) janela.WindowState = FormWindowState.Minimized; Dados.Log("voltou ao jogo" + (h == IntPtr.Zero ? " (janela não achada)" : ""));
     }
     public void AbrirPainel()
     {

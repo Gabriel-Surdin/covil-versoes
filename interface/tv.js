@@ -38,10 +38,26 @@ function mover(dir) {
 // ---------- o que cada botão faz ----------
 function secao(passo) { if (!Tv.ligado || $('#cima').firstChild) return; const l = secoes().map(([k]) => k), i = Math.max(0, l.indexOf({ jogo: 'biblioteca', produto: 'loja' }[E.tela] || E.tela)); ir(l[(i + passo + l.length) % l.length]); }
 function opcoes() { const e = document.activeElement, b = e && e.closest('[data-ctx],[data-abre],[data-tvjoga],[data-produto]'); if ($('#cima').firstChild) return; const id = b ? b.dataset.ctx || b.dataset.abre || b.dataset.tvjoga : E.tela === 'jogo' ? Bib.jogo : ''; const r = b ? b.getBoundingClientRect() : { left: innerWidth / 3, top: innerHeight / 3, width: 0 }; if (b && b.dataset.produto) MENUS.produto(r.left + r.width / 2, r.top + 40, b.dataset.produto); else if (id) MENUS.jogo(r.left + r.width / 2, r.top + 40, id); }
-function menuDoCovil() {
-  if ($('#cima').firstChild) return fecharCima(); usarControle();
-  menu(innerWidth / 2 - 150, innerHeight / 3, 'Covil', [Tv.ligado ? ['x', 'Sair do Modo TV', () => modoTv(false)] : ['television-simple', 'Modo TV', () => modoTv(true)], ['house', 'Início', () => ir('inicio')], ['squares-four', 'Biblioteca', () => ir('biblioteca')], ...(Tv.ligado ? [] : [['gear-six', 'Ajustes', () => ir('ajustes')]]), ['power', 'Fechar a janela', () => mandar('janela-fechar')]]);
+// O painel do botão Home: o jogo da vez, o que está baixando e o que não tem lugar no topo
+const noLado = () => $('.lado');
+function pintarLado() {
+  const c = noLado(); if (!c) return; const r = Bib.por[Bib.rodando], j = r || recentes().find((x) => x.instalado), d = Bib.downloads.find((x) => x.ativo), abre = j && (Cl.preparo[j.id] || Bib.abrindo === j.id);
+  const op = (k, i, t, cls = '', off = '') => `<button class="op ${cls}" data-k="${k}" data-lado="${k}" ${off}>${ic(i, 20)}<span class="corta">${t}</span></button>`;
+  trocar(c, `${j ? `<div class="lin" style="gap:18px;flex-wrap:nowrap;align-items:flex-end">${img(j.capa) ? `<span class="capa">${img(j.capa)}</span>` : ''}<div class="col" style="gap:8px;min-width:0"><h2 class="linhas3">${esc(j.nome)}</h2><span class="fr">${esc(r ? 'Jogando agora' : [tempo(j), dia(j.ultima)].filter(Boolean).join(', '))}</span></div></div>` : '<h2>Covil</h2>'}
+    <div class="col ops">${r ? op('voltar', 'play!', 'Voltar ao jogo', 'p') + op('parar', 'stop!', Bib.ocupado['parar' + r.id] ? 'Fechando…' : Tv.certeza ? 'Fechar mesmo?' : 'Fechar o jogo', Tv.certeza ? 'certeza' : '', Bib.ocupado['parar' + r.id] ? 'disabled' : '') : j ? op('jogar', 'play!', abre ? 'Abrindo…' : 'Continuar jogando', 'p', abre ? 'disabled' : '') : ''}
+    ${d ? `<button class="op" data-k="baixa" data-lado="baixa">${ic('download-simple', 20)}<span class="col cresce" style="gap:7px;min-width:0"><span class="corta">${esc((Bib.por[d.id] || {}).nome || 'Download')}</span><span class="trilha"><i style="width:${pct(d)}%"></i></span></span><span class="fr">${Math.floor(pct(d))}%</span></button>` : ''}
+    ${op('ajustes', 'gear-six', 'Ajustes')}${op('tv', 'television-simple', Tv.ligado ? 'Sair do Modo TV' : 'Modo TV')}${Tv.ligado ? op('minimiza', 'minus', 'Minimizar o Covil') : ''}</div><div class="lin" style="gap:20px;font-size:14px;font-weight:600"><span class="lin g8"><i class="tec">A</i>Escolher</span><span class="lin g8"><i class="tec">B</i>Voltar</span></div>`);
 }
+const LADO = {
+  voltar: () => { fecharCima(); mandar('voltar-jogo'); }, jogar: () => { const j = recentes().find((x) => x.instalado); fecharCima(); if (j) pedir('jogar', j.id); },
+  parar: () => { if (!Tv.certeza) { Tv.certeza = true; return pintarLado(); } Tv.certeza = false; pedir('parar', Bib.rodando); pintarLado(); },
+  baixa: () => { fecharCima(); ir('downloads'); }, ajustes: () => { fecharCima(); ir('ajustes'); }, tv: () => { fecharCima(); modoTv(!Tv.ligado); }, minimiza: () => { fecharCima(); mandar('janela-minimizar'); }
+};
+function menuDoCovil() {
+  if (noLado()) return fecharCima(); fecharCima(); usarControle(); Tv.certeza = false; deOnde = document.activeElement;
+  $('#cima').innerHTML = '<div class="veu claro"><button class="fecha" tabindex="-1" aria-label="Fechar" data-acao="fechar-cima"></button><div class="lado" role="dialog" aria-label="Menu do Covil"></div></div>'; pintarLado(); $('.lado .op:not(:disabled)').focus({ focusVisible: true });
+}
+document.addEventListener('focusin', (e) => { if (Tv.certeza && !(e.target.dataset || {}).lado?.startsWith('parar')) { Tv.certeza = false; pintarLado(); } });
 const ACAO = {
   ok: () => { const e = document.activeElement; if (!e || e === document.body || e === $('#app')) return focarPrimeiro(); if (e.tagName === 'INPUT') return mover('baixo'); usarControle(); e.click(); },
   volta: () => { if ($('#cima').firstChild) return fecharCima(); if (['jogo', 'produto'].includes(E.tela) || E.tela === 'loja' && Bib.vista.startsWith('estudio:')) return voltar(); if (Tv.ligado) return E.tela === 'inicio' ? menuDoCovil() : ir('inicio'); if (E.volta.length) voltar(); },
@@ -64,7 +80,7 @@ document.addEventListener('mousemove', (e) => { if (Date.now() - (Tv.desde || 0)
 document.addEventListener('mousedown', (e) => { if (e.target.closest('#tvdicas')) e.preventDefault(); }); // clicar na dica não tira o jogo escolhido
 const SETAS = { ArrowUp: 'cima', ArrowDown: 'baixo', ArrowLeft: 'esquerda', ArrowRight: 'direita' };
 document.addEventListener('keydown', (e) => {
-  if (!Tv.ligado || E.busca !== null) return; const m = $('#cima .menu');
+  if (!Tv.ligado && !noLado() || E.busca !== null) return; const m = $('#cima .menu');
   if (SETAS[e.key] && !(m && ['ArrowUp', 'ArrowDown'].includes(e.key)) && !$('.visor')) { e.preventDefault(); e.stopImmediatePropagation(); mover(SETAS[e.key]); }
   else if (e.key === 'PageDown' || e.key === 'PageUp') { e.preventDefault(); e.stopImmediatePropagation(); secao(e.key === 'PageDown' ? 1 : -1); }
   else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); ACAO.volta(); }
@@ -74,11 +90,12 @@ document.addEventListener('keydown', (e) => {
 function modoTv(liga) {
   if (Tv.ligado === liga) return; guardarLugar(); Tv.ligado = liga; E.volta = []; clearInterval(Tv.relogio); fecharCima();
   if (liga) { Tv.desde = Date.now(); if (Bib.f.texto || Bib.f.colecao || Bib.f.loja) Object.assign(Bib.f, { texto: '', colecao: '', loja: '' }); /* lá não aparece o que estava buscando */ E.tela = 'inicio'; Tv.relogio = setInterval(topoTv, 15000); usarControle(); } else $('#app').classList.remove('controle');
-  if (E.tela === 'ajustes' && liga) E.tela = 'inicio'; mandar('tv', { ativo: liga }); ultima = ''; tamanhoTv(); desenhar(); if (liga) focarPrimeiro();
+  mandar('tv', { ativo: liga }); ultima = ''; tamanhoTv(); desenhar(); if (liga) focarPrimeiro();
 }
 const tamanhoTv = () => $('#app').style.setProperty('--tv', Tv.ligado ? Math.max(1, Math.min(innerHeight / 800, innerWidth / 1300)).toFixed(3) : 1);
 addEventListener('resize', tamanhoTv);
 function topoTv() {
+  pintarLado();
   const c = $('#tvtopo'), d = $('#tvdicas'); if (!Tv.ligado) { if (c.firstChild) { c.innerHTML = ''; d.innerHTML = ''; } return; }
   const n = ({ jogo: 'biblioteca', produto: 'loja' }[E.tela] || E.tela), dica = (b, t, a) => `<button data-tvbotao="${a}"><i class="tec">${b}</i>${t}</button>`;
   trocar(c, `<span class="tec">LB</span>${secoes().map(([k, t]) => `<button class="${n === k ? 'ativa' : ''}" data-k="tv${k}" data-ir="${k}" ${n === k ? 'aria-current="page"' : ''}>${t}</button>`).join('')}<span class="tec">RB</span><span class="cresce"></span><b class="sg" data-dado>${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</b>`);

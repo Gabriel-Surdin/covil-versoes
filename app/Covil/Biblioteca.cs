@@ -155,7 +155,7 @@ sealed partial class Biblioteca
         MandarRodando(); gratis.Mandar(); AvisarMudou();
     }
 
-    void MandarRodando() => janela.Enviar(new { tipo = "rodando", id = rodandoDireta != "" ? rodandoDireta : rodando == 0 ? "" : "steam:" + rodando, abrindo = abrindoDireta != "" ? abrindoDireta : abrindo == 0 ? "" : "steam:" + abrindo });
+    void MandarRodando() { Mudou?.Invoke(); janela.Enviar(new { tipo = "rodando", id = rodandoDireta != "" ? rodandoDireta : rodando == 0 ? "" : "steam:" + rodando, abrindo = abrindoDireta != "" ? abrindoDireta : abrindo == 0 ? "" : "steam:" + abrindo }); }
 
     static string Url(int id, bool larga) => "https://imagens.covil.app/steam/" + Path.GetFileName(SteamCatalogo.Caminho(id, larga));
 

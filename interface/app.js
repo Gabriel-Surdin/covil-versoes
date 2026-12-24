@@ -236,6 +236,7 @@ document.addEventListener('click', (e) => {
   else if (d.tira) tirarDesejo(d.tira);
   else if (d.tela) verTelas(+d.tela);
   else if (d.volta) voltarSave(d.volta);
+  else if (d.lado) LADO[d.lado]();
   else if (d.tvbotao) ACAO[d.tvbotao]();
   else if (d.tvjoga) jogarTv(d.tvjoga);
   else if (d.abre) abrirJogo(d.abre);

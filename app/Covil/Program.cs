@@ -5,6 +5,7 @@
 //   --fundo      o mesmo que --logon (a Ilhota usa)
 //   --logon      abre escondido, só no ícone perto do relógio (início com o Windows e atualizações em segundo plano)
 //   --tv         abre no Modo TV (serve para um atalho na Steam ou no Moonlight)
+//   --ir <tela>, --jogar <id>, --parar <id>, --reiniciar, --sair   pedidos do menu da barra de tarefas (ver BarraDeTarefas.cs)
 //   --fechar     fecha o Covil aberto (o instalador e o desinstalador usam)
 //   --vigia ...  roda da cópia guardada: se a versão nova não abrir, devolve a anterior (ver Vigia.cs)
 using System.Runtime.InteropServices;
@@ -23,11 +24,12 @@ static class Program
         Dados.Preparar();
         if (args.Length > 0 && args[0] == "--vigia") return Vigia.Esperar(args);
         if (args.Contains("--fechar")) { Sinal.FecharAberto(); return 0; }
-        bool escondido = args.Contains("--logon") || args.Contains("--fundo"), tv = args.Contains("--tv");
+        bool escondido = args.Contains("--logon") || args.Contains("--fundo"), tv = args.Contains("--tv"); string pedido = args.Length > 0 && args[0] is "--ir" or "--jogar" or "--parar" or "--reiniciar" or "--sair" ? string.Join(' ', args.Take(2)) : "";
 
         using var unica = new Mutex(true, @"Local\GabrielSurdin.Covil", out bool primeira);
-        if (!primeira) { if (!escondido) { Dados.Log("já tem um Covil aberto, chamando"); Sinal.PedirParaMostrar(tv); } return 0; }
+        if (!primeira) { if (pedido != "") Sinal.Pedir(pedido); else if (!escondido) { Dados.Log("já tem um Covil aberto, chamando"); Sinal.PedirParaMostrar(tv); } return 0; }
 
+        if (pedido.StartsWith("--parar") || pedido == "--sair") return 0; if (pedido.StartsWith("--jogar")) escondido = true;
         // Atualização já baixada: instala antes de abrir (o instalador fecha, instala e abre de novo)
         if (Atualizacao.AplicarPendente(escondido)) return 0;
 
@@ -39,7 +41,7 @@ static class Program
         AppDomain.CurrentDomain.UnhandledException += (s, e) => Dados.Log("erro fatal: " + e.ExceptionObject);
 
         Dados.Log("abrindo o Covil " + Dados.Versao + (escondido ? " (escondido)" : ""));
-        try { Application.Run(new Contexto(escondido, tv)); if (Contexto.reabrir) { unica.ReleaseMutex(); unica.Dispose(); System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Dados.Programa, "Covil.exe")) { UseShellExecute = true }); } }
+        try { Application.Run(new Contexto(escondido, tv, pedido)); if (Contexto.reabrir) { unica.ReleaseMutex(); unica.Dispose(); System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Dados.Programa, "Covil.exe")) { UseShellExecute = true }); } }
         catch (Exception e)
         {
             Dados.Log("erro ao abrir: " + e);

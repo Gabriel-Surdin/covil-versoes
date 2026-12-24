@@ -149,3 +149,7 @@ Toda versão nova PRECISA mandar `pronta`, senão ela mesma se desfaz.
 - Save rápido: tecla do emulador (RetroArch F2/F4, PCSX2 F1/F3), só com o jogo de volta na frente. Os dois pausam ao perder a frente. RetroArch precisa de `sort_savestates_enable = false` para guardar na pasta do console.
 - `ajustes.pasta_avulsos`: vazio = padrão (`Outros jogos` na pasta dos jogos, criada sozinha), `-` = desligada.
 - Teste: a mensagem `painel` (só com `dev.txt`) abre o painel sem controle.
+
+## 0.11.1
+- Barra de tarefas (`BarraDeTarefas.cs`): jump list do Windows, reescrita 1,2 s depois de algo mudar. Cada linha abre `Covil.exe` com um pedido (`--ir`, `--jogar`, `--parar`, `--reiniciar`, `--sair`); o Covil aberto recebe por `pedido.txt` e pelo evento `Pedido`. O desenho do menu é do Windows, não dá para mudar. Ícones: `docs/gerar-atalhos.cjs`.
+- Painel do Home na página: `pintarLado` em `tv.js`. Não repete as seções do topo.

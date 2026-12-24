@@ -177,5 +177,6 @@ sealed partial class Biblioteca
     }
     // No máximo um aviso a cada 3 s; o que ficou para trás sai na próxima batida, para ninguém perder a última mudança
     bool mudouPendente;
-    void AvisarMudou() { mudouPendente = DateTime.Now - mudouEm < TimeSpan.FromSeconds(3); if (mudouPendente) return; mudouEm = DateTime.Now; ponte?.Avisar("mudou", new { }); }
+    public event Action Mudou; public bool Conhece(string id) => cartoes.Any(c => c.Id == id);
+    void AvisarMudou() { Mudou?.Invoke(); mudouPendente = DateTime.Now - mudouEm < TimeSpan.FromSeconds(3); if (mudouPendente) return; mudouEm = DateTime.Now; ponte?.Avisar("mudou", new { }); }
 }

@@ -27,7 +27,9 @@ const pw = require('playwright-core'), path = require('path'); const [, , fotos,
     await p.click('#abas [aria-label="Início"]'); await foto('36c-inicio');
   } else if (parte === 'tv') {
     await p.click('[aria-label="Modo TV"]'); await p.waitForSelector('.tv-inicio'); await p.waitForTimeout(1200); const [l, a, sl, sa] = await p.evaluate(() => [innerWidth, innerHeight, screen.width, screen.height]); ok(l === sl && a === sa, `o Modo TV cobre a tela inteira (${l}x${a})`); await foto('41-tv');
-    await p.keyboard.press('PageDown'); await p.waitForSelector('.grade'); await p.keyboard.press('ArrowDown'); await foto('41b-tv-biblioteca'); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.keyboard.press('Enter'); await p.waitForSelector('#abas .aba'); await p.waitForTimeout(1200); ok(await p.evaluate(() => innerHeight < screen.height), 'e ao sair a janela volta como era'); await foto('41c-saiu-tv');
+    await p.keyboard.press('PageDown'); await p.waitForSelector('.grade'); await p.keyboard.press('ArrowDown'); await foto('41b-tv-biblioteca'); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.waitForSelector('.lado .op'); await foto('41d-painel-do-covil'); await p.click('[data-lado=tv]'); await p.waitForSelector('#abas .aba'); await p.waitForTimeout(1200); ok(await p.evaluate(() => innerHeight < screen.height), 'e ao sair a janela volta como era'); await foto('41c-saiu-tv');
+  } else if (parte === 'voltar-jogo') { await p.evaluate(() => window.chrome.webview.postMessage({ tipo: 'voltar-jogo' }));
+  } else if (parte === 'sai-tv') { await p.keyboard.press('Escape'); await p.click('[data-lado=tv]'); await p.waitForSelector('#abas .aba');
   } else if (parte === 'abre-painel') { await p.evaluate(() => window.chrome.webview.postMessage({ tipo: 'painel' }));
   } else if (parte === 'no-painel') {
     await p.waitForSelector('.op'); if (process.argv[4]) await p.click(`[data-acao=${process.argv[4]}]`); ok(true, 'painel: ' + (process.argv[4] || 'aberto')); process.exit(0);

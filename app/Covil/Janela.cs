@@ -52,7 +52,7 @@ sealed class Janela : Form
         Activated += (s, e) => Foco(true);
         Deactivate += (s, e) => Foco(false);
         _ = Handle; // cria a janela já (mesmo escondida) para receber os sinais
-        Sinal.Ouvir(() => { Dados.Log("sinal recebido"); NaTela(() => { Dados.Log("chamaram a janela"); Mostrar(); }); }, () => NaTela(contexto.Sair), () => NaTela(() => Mostrar("tv")));
+        Sinal.Ouvir(() => { Dados.Log("sinal recebido"); NaTela(() => { Dados.Log("chamaram a janela"); Mostrar(); }); }, () => NaTela(contexto.Sair), () => NaTela(() => Mostrar("tv")), p => NaTela(() => contexto.Atender(p)));
         Iniciar();
     }
 
@@ -156,6 +156,7 @@ sealed class Janela : Form
             case "janela-tamanho": NaTela(() => { if (!Tv) WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized; }); break;
             case "janela-mover": NaTela(() => { if (!Tv) Arrastar(); }); break;
             case "tv": NaTela(() => TelaDaTv((bool?)m["ativo"] == true)); break;
+            case "voltar-jogo": NaTela(Biblioteca.VoltarAoJogo); break;
             case "barra-de-jogos": try { Process.Start(new ProcessStartInfo("ms-settings:gaming-gamebar") { UseShellExecute = true }); } catch { } break;
             case "painel" when Dados.Dev: NaTela(Biblioteca.AbrirPainel); break; // só o teste automático: o computador dele não tem controle
             case "menu-bandeja" when Dados.Dev: NaTela(contexto.AbrirMenu); break;

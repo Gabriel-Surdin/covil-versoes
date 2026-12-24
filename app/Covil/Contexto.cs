@@ -12,7 +12,7 @@ sealed class Contexto : ApplicationContext
 
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int valor, int tam);
 
-    public Contexto(bool escondido, bool tv = false)
+    public Contexto(bool escondido, bool tv = false, string pedido = "")
     {
         janela = new Janela(this);
         janela.FormClosing += (s, e) =>
@@ -45,7 +45,8 @@ sealed class Contexto : ApplicationContext
         icone.BalloonTipClicked += (s, e) => janela.Mostrar(avisoLeva);
 
         Atualizacao.Comecar(janela.Enviar, () => janela.Visible, Sair);
-        if (!escondido) janela.Mostrar(tv ? "tv" : null);
+        if (!escondido) janela.Mostrar(tv ? "tv" : null); if (pedido != "") Atender(pedido);
+        barra.Tick += (s, e) => { barra.Stop(); EscreverBarra(); }; janela.Biblioteca.Mudou += () => janela.NaTela(() => { if (!saindo && !barra.Enabled) barra.Start(); }); barra.Start();
     }
 
     // ---- menu do ícone: feito na hora de abrir, com os jogos de agora ----
@@ -73,6 +74,30 @@ sealed class Contexto : ApplicationContext
     void Esticar() { int w = menu.ClientSize.Width - menu.Padding.Horizontal; if (w > 100) foreach (ToolStripItem i in menu.Items) if (i is ToolStripMenuItem && i.Width != w) i.Width = w; }
     public void AbrirMenu() { var t = Screen.PrimaryScreen.WorkingArea; menu.Show(new Point(t.Right - 300, t.Bottom - 20), ToolStripDropDownDirection.AboveRight); }
 
+    // ---- botão direito no ícone da barra de tarefas: a mesma lista, escrita de novo quando algo muda ----
+    readonly System.Windows.Forms.Timer barra = new() { Interval = 1200 };
+    void EscreverBarra(bool aberto = true)
+    {
+        var (jogando, recentes, gratis, baixando) = janela.Biblioteca.ParaMenu(); BarraDeTarefas.Linha J(string nome, string acao, Biblioteca.NoMenu j) => new(nome, $"--{acao} \"{j.Id}\"", BarraDeTarefas.IconeDaCapa(j.Id, j.Capa));
+        BarraDeTarefas.Linha T(string nome, string pedido, string icone) => new(nome, pedido, BarraDeTarefas.Icone(icone)); if (!aberto) jogando = null;
+        var t = new List<BarraDeTarefas.Linha> { T("Início", "--ir inicio", "house"), T("Biblioteca", "--ir biblioteca", "squares-four"), T("Loja", "--ir loja", "storefront"), T(gratis > 0 ? $"Grátis ({gratis})" : "Grátis", "--ir gratis", "gift"), T(baixando != "" ? $"Downloads ({baixando})" : "Downloads", "--ir downloads", "download-simple"), new("", ""), T("Modo TV", "--ir tv", "television-simple"), T("Ajustes", "--ir ajustes", "gear-six") };
+        if (aberto) t.AddRange(new[] { new BarraDeTarefas.Linha("", ""), T("Reiniciar o Covil", "--reiniciar", "arrows-clockwise"), T("Sair do Covil", "--sair", "power") });
+        BarraDeTarefas.Escrever(jogando != null ? "Jogando agora" : "Jogar", jogando != null ? new() { J("Parar " + jogando.Nome, "parar", jogando) } : recentes.Select(j => J(j.Nome, "jogar", j)).ToList(), t);
+    }
+    public void Atender(string pedido)
+    {
+        var p = pedido.Split(' ', 2); string x = p.Length > 1 ? p[1].Trim() : ""; Dados.Log("pedido da barra: " + pedido);
+        switch (p[0])
+        {
+            case "--ir": if (x is "inicio" or "biblioteca" or "loja" or "gratis" or "downloads" or "ajustes" or "tv") janela.Mostrar(x); break;
+            case "--reiniciar": Reiniciar(); break;
+            case "--sair": Sair(); break;
+            case "--jogar" or "--parar": // com o Covil acabando de abrir, espera a biblioteca chegar
+                int vezes = 0; var t = new System.Windows.Forms.Timer { Interval = 500 }; bool Foi() { if (!janela.Biblioteca.Conhece(x)) return false; janela.Biblioteca.Pedido(new System.Text.Json.Nodes.JsonObject { ["acao"] = p[0][2..], ["id"] = x }); return true; }
+                if (Foi()) { t.Dispose(); break; } t.Tick += (s, e) => { if (saindo || Foi() || ++vezes > 60) { t.Stop(); t.Dispose(); } }; t.Start(); break;
+        }
+    }
+
     void Reiniciar()
     {
         Dados.Log("reiniciando");
@@ -83,7 +108,7 @@ sealed class Contexto : ApplicationContext
     public void Sair()
     {
         if (saindo) return;
-        saindo = true;
+        saindo = true; barra.Stop(); EscreverBarra(false);
         Dados.Log("saindo"); janela.Biblioteca.Fechar();
         janela.SalvarPosicao();
         icone.Visible = false;
