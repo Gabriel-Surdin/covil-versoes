@@ -1,5 +1,6 @@
 // O que o botão Home faz e o que o painel por cima do jogo mostra e pede.
 using System.Text.Json.Nodes;
+using Covil.Lojas;
 
 namespace Covil;
 
