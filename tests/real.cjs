@@ -5,7 +5,7 @@ const pw = require('playwright-core'), path = require('path'); const [, , fotos,
   let nav; for (let i = 0; i < 20 && !nav; i++) try { nav = await pw.chromium.connectOverCDP('http://127.0.0.1:9333'); } catch { await new Promise((r) => setTimeout(r, 1000)); }
   let p; for (let i = 0; i < 40 && !p; i++) { p = nav.contexts().flatMap((c) => c.pages()).find((x) => x.url().startsWith('https://covil.app/')); if (!p) await new Promise((r) => setTimeout(r, 500)); }
   p.setDefaultTimeout(20000); const ok = (c, t) => { if (!c) throw new Error('FALHOU: ' + t); console.log('[teste] ok: ' + t); }, foto = async (n) => { await p.waitForTimeout(900); await p.screenshot({ path: path.join(fotos, n + '.png') }); };
-  const jogo = async (n) => { await p.click('#abas [aria-label=Biblioteca]'); await p.fill('#filtro', n); await p.click('.item >> nth=0'); await p.waitForSelector('.heroi'); };
+  const jogo = async (n) => { await p.click('#abas [aria-label=Biblioteca]'); await p.click('[data-filtro=todos]'); await p.fill('#filtro', n); await p.click('.item >> nth=0'); await p.waitForSelector('.heroi'); };
   if (parte === 'clica') { await p.click(process.argv[4]); process.exit(0); }
   if (parte === 'loja') {
     const cheias = (sel, w, h) => p.evaluate(([s, w, h]) => { const l = [...document.querySelectorAll(s)]; return l.length > 0 && l.every((x) => { const i = x.querySelector('img.ok') || x; return x.offsetWidth > w && x.offsetHeight > h && i.offsetWidth > w && getComputedStyle(i).opacity === '1'; }); }, [sel, w, h]);
