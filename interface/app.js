@@ -18,7 +18,7 @@ const menus = () => TODOS_MENUS.filter((m) => !m || m[0] !== 'loja' || Bib.loja.
 const VISUAIS = [['jogo', 'Cor do jogo'], ['vidro', 'Vidro'], ['clara', 'Clara'], ['preta', 'Preta']];
 const CORES = [['#FFFFFF', 'Branco'], ['#FFE3AE', 'Areia'], ['#8FD3FF', 'Azul'], ['#A9F0C2', 'Verde'], ['#FFB3C7', 'Rosa'], ['#D9C2FF', 'Lilás']];
 const FECHAR = [['guardar', 'Guardar perto do relógio'], ['sair', 'Fechar de vez']];
-const PARTES = [['Aparência', 'palette'], ['Lojas', 'storefront'], ['Saves', 'cloud'], ['Outros jogos', 'folder'], ['Clássicos', 'game-controller'], ['Modo TV', 'television-simple'], ['Sistema', 'gear-six']];
+const PARTES = [['Aparência', 'palette'], ['Lojas', 'storefront'], ['Saves', 'cloud'], ['Outros jogos', 'folder'], ['Clássicos', 'game-controller'], ['Controle', 'television-simple'], ['Sistema', 'gear-six']];
 
 // ---------- pedaços ----------
 const segs = (chave, ops) => `<span class="segs">${ops.map(([v, n]) => `<button class="${E.aj[chave] === v ? 'ativa' : ''}" aria-pressed="${E.aj[chave] === v}" data-aj="${chave}" data-v="${v}">${n}</button>`).join('')}</span>`;
@@ -43,7 +43,7 @@ const AJUSTES = {
   'Saves': () => ajusteSaves(),
   'Outros jogos': () => ajusteAvulsos(),
   'Clássicos': () => ajusteClassicos(),
-  'Modo TV': () => ajusteTv(),
+  'Controle': () => ajusteTv(),
   'Aparência': () => `<div class="card">${linha('Visual', '', segs('visual', VISUAIS))}
     ${linha('Cor de destaque', '', `<span class="lin g12">${CORES.map(([c, n]) => `<button class="bola ${E.aj.cor.toUpperCase() === c ? 'on' : ''}" aria-label="${n}" aria-pressed="${E.aj.cor.toUpperCase() === c}" style="background:${c}" data-aj="cor" data-v="${c}"></button>`).join('')}</span>`)}</div>`,
   'Sistema': () => { const ocupado = ['conferindo', 'baixando'].includes(E.atu.estado), pronta = E.atu.estado === 'pronta'; return `<div class="card">${chave('iniciar', 'Abrir com o Windows', '')}
@@ -129,7 +129,7 @@ function mudar(k, v) { E.aj[k] = v; mandar('ajuste', { chave: k, valor: v }); de
 // ---------- busca ----------
 function achados() {
   const q = simples(E.busca), t = menus().filter((m) => m && m[0] !== 'busca').map(([id, n, i]) => ({ n, s: 'Abrir', i, f: () => ir(id) }));
-  const a = [['Visual', 'Aparência'], ['Cor de destaque', 'Aparência'], ['Abrir com o Windows', 'Sistema'], ['Ao fechar a janela', 'Sistema'], ['Atualizar sozinho', 'Sistema'], ['Procurar atualização', 'Sistema'], ['Seus dados', 'Sistema'], ['Conectar uma loja', 'Lojas'], ['Atualizar os jogos sozinho', 'Lojas'], ['Avisar jogo grátis', 'Lojas'], ['Avisar bom preço', 'Lojas'], ['Saves na nuvem', 'Saves'], ['Pasta dos jogos de fora das lojas', 'Outros jogos'], ['Botão Home do controle', 'Modo TV'], ['Pasta dos clássicos', 'Clássicos']].map(([n, p]) => ({ n, s: 'Em Ajustes, ' + p, i: 'gear-six', f: () => ir('ajustes', p) }));
+  const a = [['Visual', 'Aparência'], ['Cor de destaque', 'Aparência'], ['Abrir com o Windows', 'Sistema'], ['Ao fechar a janela', 'Sistema'], ['Atualizar sozinho', 'Sistema'], ['Procurar atualização', 'Sistema'], ['Seus dados', 'Sistema'], ['Conectar uma loja', 'Lojas'], ['Atualizar os jogos sozinho', 'Lojas'], ['Avisar jogo grátis', 'Lojas'], ['Avisar bom preço', 'Lojas'], ['Saves na nuvem', 'Saves'], ['Pasta dos jogos de fora das lojas', 'Outros jogos'], ['Botão Home do controle', 'Controle'], ['Pasta dos clássicos', 'Clássicos']].map(([n, p]) => ({ n, s: 'Em Ajustes, ' + p, i: 'gear-six', f: () => ir('ajustes', p) }));
   const g = (q ? filtrar(Bib.jogos, { filtro: 'todos', texto: q, ordem: 'recentes', colecao: '' }, Bib.listas) : recentes().slice(0, 4)).slice(0, 6).map((j) => ({ n: j.nome, s: j.instalado ? situacao(j) : 'Não instalado', capa: j.capa, i: 'game-controller', f: () => { fecharBusca(); abrirJogo(j.id); } }));
   return [...g, ...(q ? [...t, ...a].filter((x) => simples(x.n).includes(q)) : g.length ? [] : t)].slice(0, 7);
 }
@@ -190,7 +190,6 @@ const ACOES = {
   'outras-sugestoes': () => { Bib.trocando = true; desenhar(); mandar('jogo', { acao: 'loja-girar' }); setTimeout(() => { if (Bib.trocando) { Bib.trocando = false; desenhar(); } }, 8000); },
   'de-novo-novidades': () => { pedirNovidades(appDaTela()); desenhar(); },
   'avulso-padrao': () => mandar('jogo', { acao: 'avulso-pasta-padrao' }),
-  'modo-tv': () => modoTv(true),
   'barra-de-jogos': () => mandar('barra-de-jogos'),
   'abrir-bios': (d) => mandar('jogo', { acao: 'classico-bios', id: d.id }),
   'classicos-sair': () => { Cl.pasta = ''; Cl.consoles = []; mandar('jogo', { acao: 'classicos-sem-pasta' }); desenhar(); },
@@ -237,6 +236,7 @@ document.addEventListener('click', (e) => {
   else if (d.tira) tirarDesejo(d.tira);
   else if (d.tela) verTelas(+d.tela);
   else if (d.volta) voltarSave(d.volta);
+  else if (d.tvbotao) ACAO[d.tvbotao]();
   else if (d.tvjoga) jogarTv(d.tvjoga);
   else if (d.abre) abrirJogo(d.abre);
   else if (d.filtro) filtro({ filtro: d.filtro, colecao: '', console: '' });

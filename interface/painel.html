@@ -29,7 +29,7 @@ let J = {}, certeza = 0;
 function desenhar() {
   $('#alto').innerHTML = `${J.capa ? `<span class="capa"><img src="${esc(J.capa)}" alt=""></span>` : ''}<div class="col" style="gap:8px;min-width:0"><h1>${esc(J.nome)}</h1><span class="fr">${J.minutos ? 'Jogando há ' + tempo(J.minutos) : 'Jogando agora'}</span></div>`;
   const op = (acao, i, t, c = '') => `<button class="op ${c}" data-acao="${acao}">${ic(i)}<span>${t}</span></button>`;
-  $('#ops').innerHTML = op('continuar', 'play!', 'Continuar', 'p') + (J.rapido ? `<div class="par">${op('salvar', 'floppy-disk', 'Save rápido')}${op('carregar', 'clock-counter-clockwise', 'Voltar a ele')}</div>` : '') + (J.temSave ? op('guardar', 'cloud-arrow-up', 'Guardar save na nuvem') : '') + op('covil', 'house', 'Abrir o Covil') + op('fechar', 'stop!', 'Fechar o jogo');
+  $('#ops').innerHTML = op('continuar', 'play!', 'Continuar', 'p') + (J.rapido ? `<div class="par">${op('salvar', 'floppy-disk', 'Save rápido')}${op('carregar', 'clock-counter-clockwise', 'Carregar save')}</div>` : '') + (J.temSave ? op('guardar', 'cloud-arrow-up', 'Guardar save na nuvem') : '') + op('covil', 'house', 'Abrir o Covil') + op('fechar', 'stop!', 'Fechar o jogo');
   $('#disse').textContent = ''; certeza = 0; $('.op').focus();
 }
 const FAZ = {

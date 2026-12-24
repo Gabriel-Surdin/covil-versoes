@@ -9,7 +9,7 @@ const secoes = () => SECOES.filter(([k]) => k !== 'loja' || Bib.loja.tem);
 const raizDoFoco = () => $('#cima').firstChild ? $('#cima') : $('#app');
 function alcancaveis() {
   return [...raizDoFoco().querySelectorAll('button:not(:disabled):not(.fecha),input:not(:disabled)')].map((e) => ({ e, r: e.getBoundingClientRect() })).filter(({ e, r }) => {
-    if (r.width < 4 || r.height < 4 || (Tv.ligado && e.closest('#abas,#jan')) || e.closest('#jan')) return false;
+    if (r.width < 4 || r.height < 4 || (Tv.ligado && e.closest('#abas,#jan,#tvdicas')) || e.closest('#jan')) return false;
     const l = e.closest('.rola'); if (!l) return true; const c = l.getBoundingClientRect(); return r.right > c.left - 4 && r.left < c.right + innerWidth * 2; // fora da vista na lista também vale: ela rola até lá
   });
 }
@@ -61,6 +61,7 @@ function lerControles(t) {
 const ouvirControles = () => { if (!Tv.laco) Tv.laco = requestAnimationFrame(lerControles); };
 addEventListener('gamepadconnected', ouvirControles); addEventListener('focus', ouvirControles);
 document.addEventListener('mousemove', (e) => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 2) $('#app').classList.remove('controle'); });
+document.addEventListener('mousedown', (e) => { if (e.target.closest('#tvdicas')) e.preventDefault(); }); // clicar na dica não tira o jogo escolhido
 const SETAS = { ArrowUp: 'cima', ArrowDown: 'baixo', ArrowLeft: 'esquerda', ArrowRight: 'direita' };
 document.addEventListener('keydown', (e) => {
   if (!Tv.ligado || E.busca !== null) return; const m = $('#cima .menu');
@@ -79,9 +80,9 @@ const tamanhoTv = () => $('#app').style.setProperty('--tv', Tv.ligado ? Math.max
 addEventListener('resize', tamanhoTv);
 function topoTv() {
   const c = $('#tvtopo'), d = $('#tvdicas'); if (!Tv.ligado) { if (c.firstChild) { c.innerHTML = ''; d.innerHTML = ''; } return; }
-  const n = ({ jogo: 'biblioteca', produto: 'loja' }[E.tela] || E.tela), dica = (b, t) => `<span><i class="tec">${b}</i>${t}</span>`;
+  const n = ({ jogo: 'biblioteca', produto: 'loja' }[E.tela] || E.tela), dica = (b, t, a) => `<button data-tvbotao="${a}"><i class="tec">${b}</i>${t}</button>`;
   trocar(c, `<span class="tec">LB</span>${secoes().map(([k, t]) => `<button class="${n === k ? 'ativa' : ''}" data-k="tv${k}" data-ir="${k}" ${n === k ? 'aria-current="page"' : ''}>${t}</button>`).join('')}<span class="tec">RB</span><span class="cresce"></span><b class="sg" data-dado>${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</b>`);
-  trocar(d, dica('A', E.tela === 'inicio' ? 'Jogar' : 'Escolher') + dica('B', E.tela === 'inicio' ? 'Menu' : 'Voltar') + (['inicio', 'biblioteca', 'jogo'].includes(E.tela) ? dica('X', 'Opções') : ''));
+  trocar(d, dica('A', E.tela === 'inicio' ? 'Jogar' : 'Escolher', 'ok') + dica('B', E.tela === 'inicio' ? 'Menu' : 'Voltar', 'volta') + (['inicio', 'biblioteca', 'jogo'].includes(E.tela) ? dica('X', 'Opções', 'opcoes') : ''));
 }
 function inicioTv() {
   const l = recentes(), j = Bib.por[Bib.foco] || l[0]; if (!j) return telaInicio();
@@ -96,7 +97,6 @@ function bibliotecaTv() {
 // Na fileira do Início, A já abre o jogo; o que não está instalado leva à página dele
 function jogarTv(id) { const j = Bib.por[id]; if (!j) return; if (Bib.foco !== id) focar(id); if (j.instalado && Bib.rodando !== id && !Cl.preparo[id]) pedir('jogar', id); else abrirJogo(id); }
 
-const ajusteTv = () => `<div class="card">${linha('Abrir o Modo TV', 'Tela cheia, para jogar do sofá com o controle', '<button class="bt p" data-acao="modo-tv">Abrir</button>')}</div>
-  <div class="card">${chave('home', 'Botão Home abre o painel por cima do jogo', 'Sem esse botão no controle, segure Select e Start')}
+const ajusteTv = () => `<div class="card">${chave('home', 'Botão Home abre o painel por cima do jogo', 'Sem esse botão no controle, segure Select e Start')}
   ${E.aj.home && E.aj.barraDeJogos ? linha('A Barra de Jogos do Windows usa o mesmo botão', 'Desligue por lá para não abrirem as duas', '<button class="bt" data-acao="barra-de-jogos">Abrir no Windows</button>') : ''}</div>`;
 const RECEBE_TV = { tv: (m) => modoTv(!!m.ativo), home: () => menuDoCovil() };
