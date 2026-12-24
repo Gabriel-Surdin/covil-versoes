@@ -49,7 +49,7 @@ static class Emuladores
         {
             await Baixar(url, arq, p => diz("Baixando o " + nome + ", " + p + "%"), parar);
             if (sha != "") { using var f = File.OpenRead(arq); if (Convert.ToHexString(await SHA256.HashDataAsync(f, parar)).ToLowerInvariant() != sha) throw new Exception("O " + nome + " chegou com defeito. Tente de novo"); }
-            diz("Preparando o " + nome + "…"); await Task.Run(() => Extrair(arq, d, parar), parar);
+            diz("Preparando o " + nome + "…"); await Task.Run(() => Extrair(arq, d, parar, p => diz("Preparando o " + nome + ", " + p + "%")), parar);
         }
         catch (HttpRequestException e) { Dados.Log("emulador " + emu + ": " + e.Message); throw new Exception("Não consegui baixar o " + nome + " agora"); }
         finally { try { File.Delete(arq); } catch { } }
@@ -82,13 +82,14 @@ static class Emuladores
         for (int n; (n = await de.ReadAsync(b, parar).AsTask().WaitAsync(TimeSpan.FromSeconds(60), parar)) > 0;) { await para.WriteAsync(b.AsMemory(0, n), parar); veio += n; int p = total > 0 ? (int)(veio * 100 / total) : 0; if (p != dito) porcento(dito = p); }
         if (total > 0 && veio != total) throw new HttpRequestException("download cortado");
     }
-    static void Extrair(string arq, string destino, CancellationToken parar)
+    static void Extrair(string arq, string destino, CancellationToken parar, Action<int> porcento = null)
     {
-        using var f = File.OpenRead(arq); using IReader r = arq.EndsWith(".zip") ? ReaderFactory.Open(f) : SevenZipArchive.Open(f).ExtractAllEntries();
+        using var f = File.OpenRead(arq); var sete = arq.EndsWith(".zip") ? null : SevenZipArchive.Open(f); long total = sete?.TotalUncompressSize ?? 0, feito = 0; int dito = -1; using IReader r = sete == null ? ReaderFactory.Open(f) : sete.ExtractAllEntries();
         while (r.MoveToNextEntry())
         {
             parar.ThrowIfCancellationRequested(); if (r.Entry.IsDirectory || string.IsNullOrEmpty(r.Entry.Key)) continue; string alvo = Path.GetFullPath(Path.Combine(destino, r.Entry.Key));
             if (!alvo.StartsWith(Path.GetFullPath(destino) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new Exception("O arquivo do emulador tem um caminho estranho"); Directory.CreateDirectory(Path.GetDirectoryName(alvo)); using var s = File.Create(alvo); r.WriteEntryTo(s);
+            feito += s.Length; int p = total > 0 ? (int)Math.Min(99, feito * 100 / total) : 0; if (p > dito && total > 0) porcento?.Invoke(dito = p);
         }
     }
     public static async Task<string> Nucleo(string exe, string nucleo, Action<string> diz, CancellationToken parar)

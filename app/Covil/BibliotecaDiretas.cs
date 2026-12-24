@@ -121,7 +121,7 @@ sealed partial class Biblioteca
                 if (aberto && rodandoDireta == "") { rodandoDireta = id; abrindoDireta = ""; contadoAte = DateTime.Now; Dados.Log("abriu: " + id); Abriu(id); Contar(id); MandarRodando(); }
                 else if (aberto) { if (DateTime.Now - contadoAte > TimeSpan.FromMinutes(1)) Contar(id); }
                 else if (rodandoDireta != "") { Contar(id); rodandoDireta = ""; Dados.Log("fechou: " + id); Fechou(id); MandarRodando(); Mandar(); }
-                else if (DateTime.Now - abriuEm > TimeSpan.FromSeconds(outros.GetValueOrDefault(id).Posse?.Abrir is { Length: > 0 } ? 120 : 60)) { abrindoDireta = ""; MandarRodando(); }
+                else if (preparando == "" && DateTime.Now - abriuEm > TimeSpan.FromSeconds(outros.GetValueOrDefault(id).Posse?.Abrir is { Length: > 0 } ? 120 : 60)) { abrindoDireta = ""; MandarRodando(); }
             });
         });
     }

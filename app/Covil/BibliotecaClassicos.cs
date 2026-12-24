@@ -7,11 +7,11 @@ namespace Covil;
 
 sealed partial class Biblioteca
 {
-    LojaClassicos classicos; static bool Classico(string id) => id.StartsWith("classico:");
+    LojaClassicos classicos; string preparando = ""; static bool Classico(string id) => id.StartsWith("classico:");
     void IniciarClassicos()
     {
         diretas.Add(classicos = new LojaClassicos()); classicos.Mudou = () => janela.NaTela(() => { if (!juntar.Enabled) juntar.Start(); });
-        classicos.Andamento = (id, t) => janela.NaTela(() => { abriuEm = DateTime.Now; janela.Enviar(new { tipo = "preparo", id, texto = t }); });
+        classicos.Andamento = (id, t) => janela.NaTela(() => { abriuEm = DateTime.Now; preparando = t == "" ? "" : id; janela.Enviar(new { tipo = "preparo", id, texto = t }); });
     }
     void MandarClassicos() => _ = Task.Run(() => { try { var m = classicos.ParaPagina(); janela.NaTela(() => janela.Enviar(m)); } catch (Exception e) { Dados.Log("clássicos: " + e.Message); } });
     static void Abrir(string pasta) { try { if (Directory.Exists(pasta)) Process.Start(new ProcessStartInfo(pasta) { UseShellExecute = true }); } catch (Exception e) { Dados.Log("abrir pasta: " + e.Message); } }
