@@ -115,3 +115,12 @@ Toda versão nova PRECISA mandar `pronta`, senão ela mesma se desfaz.
 - Peso: a troca de cor da janela anima só a camada `.tinta`. Animar `--mc1..3` no `.cv` recalculava a tela inteira. `tests/peso.cjs` mede.
 - Topo: `app-region: drag` não deixava mover maximizada nem dar dois cliques. A página avisa (`janela-mover`, `janela-tamanho`) e `Janela.Arrastar` entrega o movimento ao Windows.
 - No WebView2, botão com `flex` em coluna não estica o conteúdo: dar `width: 100%`.
+
+## Página do jogo e atualização (0.8.0)
+
+- `interface/ficha.js` monta o miolo das duas páginas (Loja e Biblioteca) pelo número da Steam; `SteamFicha.cs` busca (appdetails, ajaxappreviews) e guarda 3 dias em `fichas\\`. O HTML da Steam passa por `limpar()`: nenhum atributo, link ou script. Imagem só de `*.steamstatic.com`.
+- Vídeo em HLS pelo `terceiros/hls.min.js` (Apache-2.0), carregado só no clique.
+- `requisitos.js` compara com o PC por uma tabela aproximada de placas; as peças nunca saem do PC.
+- Conquistas: `userdata\\<conta>\\config\\librarycache\\<jogo>.json`, resumo da própria Steam. Formato não documentado: sem ele, a aba não aparece.
+- Download da Steam: ela só grava `BytesDownloaded` ao pausar ou terminar; `Steam.BaixadoNoRegistro` soma pelo `content_log.txt`.
+- Contas: conferidas de 6 em 6 horas; se falhar, em 1 hora; botão Atualizar na Biblioteca (`atualizar-tudo`).

@@ -13,11 +13,11 @@ function limpar(html) {
 }
 
 // ---------- galeria ----------
-const midias = (F) => !F ? [] : [...F.videos.map((v) => ({ ...v, video: true })), ...F.fotos];
+const midias = (F) => !F ? [] : [...F.videos.map((v, i) => ({ ...v, video: true, capa: (F.fotos[i] || {}).g || v.foto })), ...F.fotos];
 function galeria(app, reserva) {
   const D = Fi.fichas[app], l = D && D.ficha ? midias(D.ficha) : [], i = Math.min(Fi.midia[app] || 0, Math.max(0, l.length - 1)), m = l[i];
   if (!m) return D || !app ? (reserva ? `<div class="galeria"><div class="palco">${img(reserva)}</div></div>` : '') : `<div class="galeria"><div class="palco">${img(reserva)}</div><div class="tiras"></div></div>`;
-  const centro = !m.video ? `<button class="cheio" data-k="f${i}" data-tela="${i - D.ficha.videos.length}" aria-label="Ampliar imagem">${img(m.g)}</button>` : Fi.tocando ? `<video class="cheio" data-k="v${i}" id="video" controls playsinline poster="${esc(m.foto)}" data-hls="${esc(m.hls)}" data-mp4="${esc(m.mp4)}"></video>` : `<button class="cheio" data-k="c${i}" data-acao="tocar" aria-label="Ver o vídeo ${esc(m.nome)}">${img(m.foto)}<span class="play">${ic('play!', 30)}</span></button>`;
+  const centro = !m.video ? `<button class="cheio" data-k="f${i}" data-tela="${i - D.ficha.videos.length}" aria-label="Ampliar imagem">${img(m.g)}</button>` : Fi.tocando ? `<video class="cheio" data-k="v${i}" id="video" controls playsinline poster="${esc(m.capa)}" data-hls="${esc(m.hls)}" data-mp4="${esc(m.mp4)}"></video>` : `<button class="cheio" data-k="c${i}" data-acao="tocar" aria-label="Ver o vídeo ${esc(m.nome)}">${img(m.capa)}<span class="play">${ic('play!', 30)}</span></button>`;
   return `<div class="galeria"><div class="palco">${centro}${l.length > 1 && !(m.video && Fi.tocando) ? `<button class="bt q esq" data-midia="${(i + l.length - 1) % l.length}" aria-label="Anterior">${ic('arrow-left', 18)}</button><button class="bt q dir" data-midia="${(i + 1) % l.length}" aria-label="Próxima">${ic('arrow-right', 18)}</button>` : ''}</div>
     ${l.length > 1 ? `<div class="tiras" data-fila="tiras">${l.map((x, k) => `<button data-k="${k}" data-midia="${k}" class="${k === i ? 'on' : ''}" aria-label="${x.video ? 'Vídeo' : 'Imagem'} ${k + 1}" aria-pressed="${k === i}">${img(x.video ? x.foto : x.p, true)}${x.video ? `<span class="play">${ic('play!', 14)}</span>` : ''}</button>`).join('')}</div>` : ''}</div>`;
 }
