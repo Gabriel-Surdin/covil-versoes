@@ -180,8 +180,8 @@ sealed partial class Biblioteca
     public void Pedido(JsonObject m)
     {
         string acao = (string)m["acao"]; int id = Numero((string)m["id"]);
-        if (PedidoExtra(acao, (string)m["id"] ?? "", m)) return;
         if (PedidoClassico(acao, (string)m["id"] ?? "", m)) return;
+        if (PedidoExtra(acao, (string)m["id"] ?? "", m)) return;
         if (PedidoAvulso(acao, (string)m["id"] ?? "", m)) return;
         if (PedidoDireta(acao, (string)m["id"] ?? "", m)) return;
         if (acao is not ("conectar" or "sair-da-conta" or "atualizar" or "downloads") && !jogos.ContainsKey(id)) return;
