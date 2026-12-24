@@ -53,7 +53,7 @@ static class SavesClassicos
         if (!Regex.IsMatch(versao ?? "", @"^\d{8}-\d{6}-\w+$")) throw new Exception("Essa versão não existe mais"); string de = Path.Combine(nuvem, "_versoes", versao); var f = Ver(de).Where(x => DoJogo(x.Key, jogo)).ToList(); if (f.Count == 0) throw new Exception("Essa versão não existe mais");
         lock (um)
         {
-            var agora = Ver(nuvem); string antes = Nova(nuvem, "antes"); foreach (var (r, _) in f) if (agora.TryGetValue(r, out var x)) Copiar(x.FullName, Path.Combine(antes, r));
+            var agora = Ver(nuvem); string antes = Nova(nuvem, "antes"); foreach (var (r, _) in f) if (agora.TryGetValue(r, out var x) && !Guardado(nuvem, r, x)) Copiar(x.FullName, Path.Combine(antes, r));
             foreach (var (r, x) in f) { Copiar(x.FullName, Path.Combine(nuvem, r), true); if (local != "") { Copiar(x.FullName, Path.Combine(local, r)); File.SetLastWriteTimeUtc(Path.Combine(local, r), File.GetLastWriteTimeUtc(Path.Combine(nuvem, r))); } }
         }
     }
