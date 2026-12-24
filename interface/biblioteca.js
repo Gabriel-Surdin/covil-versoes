@@ -89,8 +89,8 @@ function telaBiblioteca() {
 function grade() {
   const l = filtrar(Bib.f.loja ? Bib.todos : Bib.jogos, { ...Bib.f, ordem: E.aj.ordem }, Bib.listas);
   if (!l.length) return `<div class="vazio" style="padding-top:70px"><h2>Nada por aqui.</h2><p>${Bib.f.colecao && !Bib.f.texto ? 'Clique com o botão direito num jogo e escolha “Pôr em coleção”.' : 'Nenhum jogo combina com o filtro.'}</p><button class="bt" data-acao="limpar-filtros" style="margin-top:8px">Mostrar todos</button></div>`;
-  const porEspaco = E.aj.ordem === 'tamanho', dentro = porEspaco ? l.filter((j) => j.instalado) : [], soma = dentro.reduce((t, j) => t + j.tamanho, 0), faixa = (k, t, s) => `<h2 class="divide" data-k="${k}">${t}${s ? ` <small data-dado>${s}</small>` : ''}</h2>`;
-  return `<div class="grade">${l.map((j, i) => (dentro.length && i === 0 ? faixa('div-in', 'Instalados', tamanho(soma)) : porEspaco && i === dentro.length ? faixa('div-fora', 'Não instalados') : '') + `<button class="item" data-k="${esc(j.id)}" data-abre="${esc(j.id)}" data-ctx="${esc(j.id)}">${capa(j, j.instalado ? '' : 'fora')}<span class="col"><b>${esc(j.nome)}</b><small class="corta">${esc(porEspaco && j.instalado && !baixandoDe(j.id) ? tamanho(j.tamanho) || 'Medindo…' : situacao(j))}</small></span></button>`).join('')}</div>`;
+  const porEspaco = E.aj.ordem === 'tamanho', dentro = porEspaco ? l.filter((j) => j.instalado) : [], soma = dentro.reduce((t, j) => t + Math.max(0, j.tamanho), 0), faixa = (k, t, s) => `<h2 class="divide" data-k="${k}">${t}${s ? ` <small data-dado>${s}</small>` : ''}</h2>`;
+  return `<div class="grade">${l.map((j, i) => (dentro.length && i === 0 ? faixa('div-in', 'Instalados', tamanho(soma)) : porEspaco && i === dentro.length ? faixa('div-fora', 'Não instalados') : '') + `<button class="item" data-k="${esc(j.id)}" data-abre="${esc(j.id)}" data-ctx="${esc(j.id)}">${capa(j, j.instalado ? '' : 'fora')}<span class="col"><b>${esc(j.nome)}</b><small class="corta">${esc(porEspaco && j.instalado && !baixandoDe(j.id) ? j.tamanho < 0 ? 'Tamanho desconhecido' : tamanho(j.tamanho) || 'Medindo…' : situacao(j))}</small></span></button>`).join('')}</div>`;
 }
 
 function telaJogo() {

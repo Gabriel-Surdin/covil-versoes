@@ -45,6 +45,7 @@
 
   // "88 GB", "4,2 GB", "350 MB"
   function tamanho(b) {
+    if (!(b > 0)) return '';
     if (!b) return '';
     const g = b / 1073741824; if (g >= 1) return (g >= 10 ? Math.round(g) : g.toFixed(1).replace('.', ',')) + ' GB';
     return Math.max(1, Math.round(b / 1048576)) + ' MB';

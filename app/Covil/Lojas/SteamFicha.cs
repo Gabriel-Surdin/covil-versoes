@@ -43,8 +43,8 @@ static class SteamFicha
         var l = new JsonArray();
         foreach (var s in L(P(d, "package_groups")).Where(g => T(P(g, "name")) == "default").SelectMany(g => L(P(g, "subs"))).Take(8))
         {
-            string n = System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(T(P(s, "option_text")), "<[^>]+>", "")); int i = n.LastIndexOf(" - "); if (i > 0 && System.Text.RegularExpressions.Regex.IsMatch(n[i..], @"\d")) n = n[..i];
-            int p = I(P(s, "price_in_cents_with_discount")); if (n.Trim() != "" && p > 0) l.Add(new JsonObject { ["nome"] = n.Trim(), ["preco"] = p });
+            string n = System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(T(P(s, "option_text")), "<[^>]+>", "")); int i = n.LastIndexOf(" - "); if (i > 0 && System.Text.RegularExpressions.Regex.IsMatch(n[i..], @"R\$|\d[.,]\d\d")) n = n[..i];
+            int p = I(P(s, "price_in_cents_with_discount")); if (n.Trim() != "" && p > 0 && !l.Any(x => (string)x["nome"] == n.Trim())) l.Add(new JsonObject { ["nome"] = n.Trim(), ["preco"] = p });
         }
         return l;
     }

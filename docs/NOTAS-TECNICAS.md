@@ -124,3 +124,12 @@ Toda versão nova PRECISA mandar `pronta`, senão ela mesma se desfaz.
 - Conquistas: `userdata\\<conta>\\config\\librarycache\\<jogo>.json`, resumo da própria Steam. Formato não documentado: sem ele, a aba não aparece.
 - Download da Steam: ela só grava `BytesDownloaded` ao pausar ou terminar; `Steam.BaixadoNoRegistro` soma pelo `content_log.txt`.
 - Contas: conferidas de 6 em 6 horas; se falhar, em 1 hora; botão Atualizar na Biblioteca (`atualizar-tudo`).
+
+## 0.9.0
+- Sugestões (`Sugestoes.cs`): gosto = estilos dos 25 jogos com mais horas (2 h ou mais), genéricos valem 25%, jogado nos últimos 60 dias vale 40% mais. Valor = gosto × nota × popularidade. Rodada de 3 h (hora UTC / 3) com sorteio estável (`Sorte`), escolha e últimos 60 vistos em `sugestoes.json`. A página segura a rodada nova (`Bib.lojaNova`) enquanto a Loja está aberta. "Trocar" = `loja-girar`.
+- "Porque você jogou X": exige juntos os 3 estilos típicos do jogo; jogos com a mesma receita não repetem fileira.
+- Avulsos (`Lojas/Avulsos.cs`, `avulsos.json`): programa escolhido na janela do Windows (a página nunca manda caminho) ou pasta de avulsos (uma pasta por jogo). Nunca apaga arquivos.
+- Tamanhos que a loja não informa: `MedirPastas`, `tamanhos.json`, vale 3 dias, para com jogo aberto. -1 = não deu para medir.
+- Novidades: `Noticias.cs` (ISteamNews, sem chave), 6 h na memória. Edições: `package_groups` da ficha da Steam + nomes parecidos na lista de preços.
+- Coletor: coluna 19 = estúdios (posição em `casas`); oferta ganhou o 8º campo, onde ativa (`drm`).
+- Menu da bandeja (`Contexto.Montar`): refeito ao abrir. Com `dev.txt`, a mensagem `menu-bandeja` abre para foto.

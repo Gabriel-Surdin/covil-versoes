@@ -44,7 +44,7 @@ sealed partial class Biblioteca
     // ---- espaço em disco ----
     sealed class Medida { public long Bytes { get; set; } public DateTime Quando { get; set; } }
     Dictionary<string, Medida> tamanhos; bool medindo; static string ArquivoTamanhos => Path.Combine(Dados.Pasta, "tamanhos.json");
-    long Tamanho(LojaDireta.Posse p) => p == null ? 0 : p.Tamanho > 0 ? p.Tamanho : tamanhos?.GetValueOrDefault(p.Pasta)?.Bytes ?? 0;
+    long Tamanho(LojaDireta.Posse p) => p == null ? 0 : p.Tamanho > 0 ? p.Tamanho : tamanhos?.GetValueOrDefault(p.Pasta) is { } t ? (t.Bytes > 0 ? t.Bytes : -1) : 0; // -1: não deu para medir
 
     // Um de cada vez e sem pressa; vale por 3 dias
     async Task MedirPastas()
