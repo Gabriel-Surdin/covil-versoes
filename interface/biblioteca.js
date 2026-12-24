@@ -230,12 +230,13 @@ function usarVersao(o) {
 
 // ---------- loja ----------
 const SELOS = { minimo: 'Menor preço da história', otimo: 'Ótimo preço', bom: 'Bom preço', esperar: 'Vale esperar' };
-const LISTAS = { ofertas: 'Ofertas', novidades: 'Novidades', vendidos: 'Mais vendidos', minimo: 'Menor preço da história', 'preco:20': 'Até R$ 20', 'preco:50': 'Até R$ 50', 'preco:100': 'Até R$ 100' };
+const LISTAS = { breve: 'Em breve', ofertas: 'Ofertas', novidades: 'Novidades', vendidos: 'Mais vendidos', minimo: 'Menor preço da história', 'preco:20': 'Até R$ 20', 'preco:50': 'Até R$ 50', 'preco:100': 'Até R$ 100' };
 const ORDENS_LOJA = { '': 'Mais procurados', gosto: 'Combina com você', barato: 'Menor preço', desconto: 'Maior desconto', nota: 'Mais bem avaliados', novos: 'Mais recentes', nome: 'Nome' };
 const ORDENS_DESEJOS = { '': 'Adicionados por último', barato: 'Menor preço', desconto: 'Maior desconto', nome: 'Nome' };
 const nomeDaLista = (c) => LISTAS[c] || (c.startsWith('estudio:') ? c.slice(8) : '') || ((Bib.loja.estilos || []).find((e) => 'estilo:' + e.id === c) || {}).nome || 'Loja';
 const precoDe = (o) => o.semPreco ? `<small>${o.breve ? 'Ainda não lançou' : 'Sem preço no Brasil'}</small>` : `<span class="preco">${o.corte > 0 ? `<i>-${o.corte}%</i>` : ''}<b>${reais(o.preco)}</b>${o.corte > 0 && o.normal ? `<s>${reais(o.normal)}</s>` : ''}</span>`;
-const foto = (o) => `<span class="foto"><span class="semcapa">${img(o.imagem) ? '' : esc(o.nome)}</span>${img(o.imagem, true)}${o.tenho ? '<span class="faixa">Já é seu</span>' : o.selo === 'minimo' ? '<span class="faixa">Menor da história</span>' : ''}</span>`;
+const dataCurta = (s) => new Date(s * 1000).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).replace(/ de /g, ' ').replace('.', '');
+const foto = (o) => `<span class="foto"><span class="semcapa">${img(o.imagem) ? '' : esc(o.nome)}</span>${img(o.imagem, true)}${o.breve ? `<span class="faixa">${o.sai ? 'Sai ' + dataCurta(o.sai) : 'Sem data'}</span>` : o.tenho ? '<span class="faixa">Já é seu</span>' : o.selo === 'minimo' ? '<span class="faixa">Menor da história</span>' : ''}</span>`;
 const cartaoLoja = (o) => `<button class="cartao" data-k="${esc(o.id)}" data-produto="${esc(o.id)}">${foto(o)}<span class="corpo"><b class="nome corta" data-dado>${esc(o.nome)}</b><small class="corta" data-dado>${esc((o.estilos || []).join(', '))}</small><span class="pe">${precoDe(o)}${o.semPreco ? '' : `<small>${esc(o.loja)}</small>`}</span></span></button>`;
 const quadro = (o, grande) => `<button class="quadro ${grande ? 'grande' : ''}" data-k="${esc(o.id)}" data-produto="${esc(o.id)}"><span class="semcapa">${img(o.larga || o.imagem) ? '' : esc(o.nome)}</span>${img(o.larga || o.imagem)}<span class="txt"><b data-dado class="${grande ? '' : 'corta'}">${esc(o.nome)}</b>${grande && o.porque ? `<span class="pq">${esc(o.porque)}</span>` : ''}${precoDe(o)}</span></button>`;
 const posto = (o, i) => `<button class="posto" data-k="${esc(o.id)}" data-produto="${esc(o.id)}"><span class="n">${i + 1}</span>${img(o.imagem, true) || '<span class="vaga"></span>'}<span class="col"><b class="corta" data-dado>${esc(o.nome)}</b><small class="corta">${esc(o.loja)}</small></span>${precoDe(o)}</button>`;
@@ -251,7 +252,7 @@ function telaDestaques(L) {
     + (q.length ? fileira('desejos', 'Da sua lista, em promoção', q, '<button class="bt mini" data-vista="desejos">Ver lista</button>') : '')
     + ((L.dlcs || []).length >= 3 ? fileira('dlcs', 'DLCs dos seus jogos, em promoção', L.dlcs) : '')
     + ((L.filas || []).length ? `<section class="filas" data-k="filas">${L.filas.map((f) => `<div class="card fila" data-k="${f.chave}"><div class="titulo"><h2>${esc(f.nome)}</h2><span class="fim"><button class="bt mini" data-vista="${f.chave}" aria-label="Ver mais em ${esc(f.nome)}">Ver mais</button></span></div>${f.itens.map(posto).join('')}</div>`).join('')}</section>` : '')
-    + ((L.estilos || []).length ? `<section class="col g12" data-k="estilos"><div class="titulo"><h2>Estilos</h2></div><div class="chips">${L.estilos.map((e) => `<button class="pil" data-vista="estilo:${e.id}">${esc(e.nome)}</button>`).join('')}</div></section>` : '');
+    + ((L.estilos || []).length ? `<section class="col g12" data-k="estilos"><div class="titulo"><h2>Estilos</h2></div><div class="estilos">${L.estilos.map((e) => `<button data-k="e${e.id}" data-vista="estilo:${e.id}">${img(e.imagem, true)}<b data-dado>${esc(e.nome)}</b></button>`).join('')}</div></section>` : '');
 }
 const barraDaLista = (titulo, total, ordem, promo, soPromo) => `<div class="titulo"><h2>${esc(titulo)}</h2><span class="ap">${total === 1 ? '1 jogo' : total + ' jogos'}</span><span class="fim">${soPromo ? '' : `<button class="pil ${promo ? 'ativa' : ''}" data-acao="so-promo" aria-pressed="${!!promo}">Só em promoção</button>`}<button class="bt" data-menu="ordem-loja">${ic('sort-ascending', 16)}${ordem}</button></span></div>`;
 function telaLista(l) {
@@ -270,7 +271,7 @@ function telaLoja() {
   const L = Bib.loja, B = Bib.busca, v = Bib.vista, n = (L.desejos || []).length, outra = /^(estilo|preco):/.test(v), chip = (k, t, ct) => `<button class="pil ${v === k && !B.q ? 'ativa' : ''}" data-vista="${k}" ${v === k && !B.q ? 'aria-current="page"' : ''}>${t}${ct ? `<span class="ct">${ct}</span>` : ''}</button>`;
   const corpo = B.q ? (!B.itens ? '' : B.itens.length ? `<div class="grelha">${B.itens.map(cartaoLoja).join('')}</div>` : vazioLoja('Não achei esse jogo', '<button class="bt" data-acao="limpar-loja" style="margin-top:8px">Voltar à Loja</button>')) : v === 'destaques' ? telaDestaques(L) : v === 'desejos' ? telaDesejos(L) : telaLista(Bib.lista);
   return `<div class="pag"><div class="topo"><h1 class="t">Loja</h1><label class="campo" style="width:min(340px,34vw)">${ic('magnifying-glass', 16)}<input id="buscaloja" value="${esc(B.q)}" placeholder="Buscar um jogo" aria-label="Buscar um jogo na loja" autocomplete="off" spellcheck="false"></label></div>
-    <div class="chips">${chip('destaques', 'Destaques')}${chip('ofertas', 'Ofertas')}${chip('novidades', 'Novidades')}${chip('vendidos', 'Mais vendidos')}${chip('desejos', 'Lista de desejos', n)}<button class="pil ${outra && !B.q ? 'ativa' : ''}" data-menu="estilos">${outra ? esc(nomeDaLista(v)) : 'Estilos e preços'}${ic('sort-ascending', 14)}</button></div>
+    <div class="chips">${chip('destaques', 'Destaques')}${chip('ofertas', 'Ofertas')}${chip('novidades', 'Novidades')}${chip('vendidos', 'Mais vendidos')}${chip('breve', 'Em breve')}${chip('desejos', 'Lista de desejos', n)}<button class="pil ${outra && !B.q ? 'ativa' : ''}" data-menu="estilos">${outra ? esc(nomeDaLista(v)) : 'Estilos e preços'}${ic('sort-ascending', 14)}</button></div>
     <div class="rola loja"><div class="col">${corpo}<button class="ap fonte-dados" data-acao="fonte-precos">Preços do IsThereAnyDeal.com${L.quando ? ', de ' + quando(L.quando) : ''}</button></div></div></div>`;
 }
 const pedirLista = () => { const l = Bib.lista; mandar('jogo', { acao: 'loja-lista', id: l.chave, ordem: l.ordem, promo: l.promo, n: l.n }); };
@@ -291,21 +292,27 @@ function abrirProduto(id) {
 function compra(p) {
   const gr = Bib.gratis.itens.find((o) => o.produto === p.id && !o.de && !o.tenho), l = p.ofertas || [], m = l[0], vai = (o) => Bib.ocupado['comprar' + o.loja];
   const quer = p.tenho ? '' : `<button class="bt ${p.desejo ? 'on' : ''}" data-deseja="${esc(p.id)}" aria-pressed="${!!p.desejo}">${ic(p.desejo ? 'heart!' : 'heart', 16)}${p.desejo ? (p.alvo ? 'Quero por ' + reais(p.alvo) : 'Na lista de desejos') : 'Pôr nos desejos'}</button>`;
+  const ativa = (o) => !o.ativa || o.ativa.toLowerCase().includes(o.loja.toLowerCase()) ? '' : /drm.?free/i.test(o.ativa) ? 'Baixa direto, sem ativar em loja' : 'Ativa na ' + esc(o.ativa.replace(/ (client|launcher|games launcher)$/i, ''));
   const dica = (o) => [o.cupom ? 'Com o cupom ' + esc(o.cupom) : '', o.ate ? (o.cupom ? 'até ' : 'Até ') + ate(o.ate) : ''].filter(Boolean).join(', ');
   if (!p.ofertas) return '<section class="card a compra"></section>';
   if (p.falhou) return `<section class="card a compra"><h2>Sem internet agora</h2><div><button class="bt" data-jogo="produto" data-id="${esc(p.id)}">Tentar de novo</button></div></section>`;
   if (!m) return `<section class="card a compra"><h2>${p.tenho ? 'Já é seu' : p.breve ? 'Ainda não está à venda' : 'Sem preço no Brasil agora'}</h2>${gr ? `<button class="jogar" data-resgata="${esc(gr.id)}">${ic('gift!')}Resgatar de graça</button>` : ''}${quer}</section>`;
   const cheio = Math.max(m.normal, ...l.map((o) => o.normal)), onde = cheio > p.minimo && p.minimo > 0 ? Math.max(0, Math.min(100, (m.preco - p.minimo) / (cheio - p.minimo) * 100)) : 0;
   return `<section class="card a compra"><h2>${p.tenho ? 'Já é seu' : gr ? 'Grátis na ' + esc(gr.loja) + (gr.ate ? ' até ' + ate(gr.ate) : '') : SELOS[p.selo] || 'Preço'}</h2>
-    <div class="grandao">${precoDe(m)}<span class="ap">Na ${esc(m.loja)}${dica(m) ? '. ' + dica(m) : ''}</span></div>
+    <div class="grandao">${precoDe(m)}<span class="ap">Na ${esc(m.loja)}${dica(m) ? '. ' + dica(m) : ''}</span>${ativa(m) ? `<span class="ativa-em">${ic('check', 14)}${ativa(m)}</span>` : ''}</div>
     ${gr ? `<button class="jogar" data-resgata="${esc(gr.id)}">${ic('gift!')}Resgatar de graça</button>` : p.tenho ? '' : `<button class="jogar" data-comprar="${esc(m.loja)}" ${vai(m) ? 'disabled' : ''}>${vai(m) ? 'Abrindo…' : 'Comprar na ' + esc(m.loja)}</button>`}${quer}
     ${p.minimo > 0 && cheio > p.minimo ? `<div class="termo" aria-hidden="true"><i style="left:${onde.toFixed(1)}%"></i></div><div class="lin termo-l"><span><b>${reais(p.minimo)}</b><small>Menor da história</small></span>${p.minimoAno && p.minimoAno !== p.minimo ? `<span><b>${reais(p.minimoAno)}</b><small>Menor em 1 ano</small></span>` : ''}<span><b>${reais(cheio)}</b><small>Sem desconto</small></span></div>` : ''}
-    ${l.length > 1 ? `<div class="col outras"><h2>Outras lojas</h2>${l.slice(1).map((o) => `<div class="linha" data-k="${esc(o.loja)}"><span><b>${esc(o.loja)}</b>${dica(o) ? `<small>${dica(o)}</small>` : ''}</span>${precoDe({ ...o, normal: 0 })}${p.tenho ? '' : `<button class="bt mini" data-comprar="${esc(o.loja)}" aria-label="Comprar na ${esc(o.loja)}" ${vai(o) ? 'disabled' : ''}>${vai(o) ? 'Abrindo…' : 'Comprar'}</button>`}</div>`).join('')}</div>` : ''}</section>`;
+    ${l.length > 1 ? `<div class="col outras"><h2>Outras lojas</h2>${l.slice(1).map((o) => `<div class="linha" data-k="${esc(o.loja)}"><span><b>${esc(o.loja)}</b>${dica(o) || ativa(o) ? `<small>${[ativa(o), dica(o)].filter(Boolean).join('. ')}</small>` : ''}</span>${precoDe({ ...o, normal: 0 })}${p.tenho ? '' : `<button class="bt mini" data-comprar="${esc(o.loja)}" aria-label="Comprar na ${esc(o.loja)}" ${vai(o) ? 'disabled' : ''}>${vai(o) ? 'Abrindo…' : 'Comprar'}</button>`}</div>`).join('')}</div>` : ''}</section>`;
+}
+// As versões do jogo: as que a Steam vende na página dele e as que têm preço próprio nas outras lojas
+function edicoes(p, D) {
+  const s = (D && D.ficha && D.ficha.edicoes) || [], o = p.edicoes || [], temSteam = (p.ofertas || []).some((x) => x.loja === 'Steam'); if (s.length < 2 && !o.length) return '';
+  return `<section class="card a"><h2>Edições</h2><div class="col">${(s.length > 1 ? s : []).map((x, i) => `<div class="linha" data-k="s${i}"><span><b data-dado>${esc(x.nome)}</b><small>Na Steam</small></span><span class="preco"><b>${reais(x.preco)}</b></span></div>`).join('')}${o.map((x) => `<button class="linha" data-k="${esc(x.id)}" data-produto="${esc(x.id)}"><span><b data-dado>${esc(x.nome)}</b><small>Na ${esc(x.loja)}</small></span><span class="preco"><b>${reais(x.preco)}</b></span></button>`).join('')}</div>${s.length > 1 && temSteam && !p.tenho ? '<div><button class="bt" data-comprar="Steam">Escolher na Steam</button></div>' : ''}</section>`;
 }
 function telaProduto() {
   const p = Bib.produto, D = Fi.fichas[p.app];
   return `<div class="pag"><div><button class="bt solto" data-acao="voltar">${ic('caret-left', 15)}Voltar</button></div><div class="rola"><div class="titulo-jogo"><h1 style="font-size:${p.nome.length > 40 ? 34 : 44}px">${esc(p.nome)}</h1></div>
-    <div class="duas"><div class="col g16">${corpoDaFicha(p.app, p.larga, p.texto)}</div><aside class="col g16">${compra(p)}${detalhes(p.app, D, { estilos: p.estilos })}</aside></div></div></div>`;
+    <div class="duas"><div class="col g16">${corpoDaFicha(p.app, p.larga, p.texto)}</div><aside class="col g16">${compra(p)}${edicoes(p, D)}${detalhes(p.app, D, { estilos: p.estilos })}</aside></div></div></div>`;
 }
 function perguntarOnde(titulo, app, abrir) {
   if (E.aj.resgatar !== 'perguntar') return abrir(E.aj.resgatar);

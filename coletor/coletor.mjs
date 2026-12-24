@@ -57,7 +57,7 @@ try {
 const fatias = {}, indice = [];
 for (const l of lotes(ids, 200)) for (const p of await pedir('/games/prices/v3', { country: 'BR', shops, vouchers: 'true' }, l)) {
   const g = jogos.get(p.id); if (!g) continue; const f = fichas.get(g.app) || { tags: [] }; if (!g.nome) { if (!f.nome || f.tipo !== 0) continue; g.nome = f.nome; } if (f.tipo === 4) g.extra = 1;
-  const of = (p.deals || []).filter((d) => d.shop && lojas.has(+d.shop.id) && d.price && d.price.currency === 'BRL' && /^https:\/\//.test(d.url || '')).map((d) => [+d.shop.id, cent(d.price), cent(d.regular), d.cut | 0, d.url, d.voucher || '', seg(d.expiry)]).sort((a, b) => a[1] - b[1]);
+  const of = (p.deals || []).filter((d) => d.shop && lojas.has(+d.shop.id) && d.price && d.price.currency === 'BRL' && /^https:\/\//.test(d.url || '')).map((d) => [+d.shop.id, cent(d.price), cent(d.regular), d.cut | 0, d.url, d.voucher || '', seg(d.expiry), (d.drm || []).map((x) => String(x?.name || '')).filter(Boolean).slice(0, 3).join(', ')]).sort((a, b) => a[1] - b[1]);
   if (!of.length) continue; const h = p.historyLow || {}, m = of[0]; (fatias[p.id.slice(-2)] ??= {})[p.id] = of;
   indice.push([p.id, g.app || 0, g.nome, g.extra, m[1], m[2], m[3], m[0], cent(h.all), cent(h.y1), cent(h.m3), g.pop, g.soBusca ? 0 : m[6], f.foto || '', f.tags, f.nota || 0, f.votos || 0, f.dia || 0, f.marca || 0, f.casa || []]); for (const x of f.tags) estilos[x] = nomesDosEstilos[x];
 }

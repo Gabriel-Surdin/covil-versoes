@@ -273,7 +273,12 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; user-s
 .lojinhas { position: absolute; z-index: 1; left: 7px; top: 7px; display: flex; gap: 5px; padding: 4px 5px; border-radius: 7px; background: rgba(8,8,10,.62); color: #fff; } .lojinhas svg { display: block; width: 13px; height: 13px; }
 .divide { grid-column: 1 / -1; font-size: 17px; margin-top: 8px; } .divide:first-child { margin-top: 0; } .divide small { font-weight: 500; font-size: 13px; color: var(--fraco); margin-left: 8px; }
 /* avisos do Início */
-.avisos { display: flex; flex-direction: column; gap: 6px; } .aviso-l { position: relative; } .aviso-l .nov { padding: 8px 40px 8px 8px; background: color-mix(in srgb, var(--lav) 74%, transparent); } .cv .aviso-l .nov:hover { background: color-mix(in srgb, var(--lav) 88%, transparent); }
+.avisos { display: flex; flex-direction: column; gap: 6px; } .aviso-l { display: flex; align-items: center; padding-right: 6px; border-radius: 14px; background: color-mix(in srgb, var(--lav) 74%, transparent); transition: background-color .15s; } .aviso-l:hover { background: color-mix(in srgb, var(--lav) 90%, transparent); }
+.cv .aviso-l .nov { flex: 1; width: auto; padding: 8px 4px 8px 8px; background: none; }
 .aviso-l .nov img, .aviso-l .vaga { width: 40px; height: 40px; border-radius: 8px; flex: none; object-fit: cover; } .aviso-l .vaga { display: flex; align-items: center; justify-content: center; background: var(--card2); }
-.cv .aviso-l .bt.q { position: absolute; right: 6px; top: 50%; margin-top: -14px; width: 28px; height: 28px; min-height: 0; padding: 0; background: none; opacity: .6; } .cv .aviso-l .bt.q:hover { opacity: 1; background: var(--card2); }
+.cv .aviso-l .bt.q { flex: none; width: 28px; height: 28px; min-height: 0; padding: 0; background: none; opacity: .6; } .cv .aviso-l .bt.q:hover { opacity: 1; background: var(--card2); }
 @media (max-height: 720px) { .aviso-l:nth-child(n+4) { display: none; } }
+/* estilos com imagem, edições e onde ativa */
+.estilos { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; } .cv .estilos button { position: relative; height: 96px; border-radius: 14px; overflow: hidden; background: var(--card2); text-align: left; } .estilos img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.estilos button::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(6,7,10,.86), rgba(6,7,10,.18) 75%); transition: opacity .15s; } .estilos button:hover::after { opacity: .75; } .estilos b { position: absolute; z-index: 1; left: 14px; right: 14px; bottom: 11px; color: #fff; font: 700 16px/1.15 'Space Grotesk', sans-serif; }
+.ativa-em { display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; width: 100%; }

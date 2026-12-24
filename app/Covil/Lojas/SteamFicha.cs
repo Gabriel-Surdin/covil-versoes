@@ -19,7 +19,7 @@ static class SteamFicha
     public static async Task<JsonObject> Buscar(int app)
     {
         string f = Path.Combine(Pasta, app + ".json"); JsonObject velha = null;
-        try { if (File.Exists(f)) { velha = JsonNode.Parse(await File.ReadAllTextAsync(f)) as JsonObject; if (velha != null && DateTime.UtcNow - File.GetLastWriteTimeUtc(f) < TimeSpan.FromDays(3)) return velha; } } catch { }
+        try { if (File.Exists(f)) { velha = JsonNode.Parse(await File.ReadAllTextAsync(f)) as JsonObject; if (velha?["edicoes"] != null && DateTime.UtcNow - File.GetLastWriteTimeUtc(f) < TimeSpan.FromDays(3)) return velha; } } catch { }
         try
         {
             var r = P(JsonNode.Parse(await http.GetStringAsync("https://store.steampowered.com/api/appdetails?cc=BR&l=brazilian&appids=" + app)), app.ToString()); var d = P(r, "data"); if (d is not JsonObject) return velha;
@@ -31,11 +31,22 @@ static class SteamFicha
                 ["videos"] = new JsonArray(L(P(d, "movies")).Take(4).Select(x => (JsonNode)new JsonObject { ["nome"] = T(P(x, "name")), ["foto"] = S(P(x, "thumbnail")), ["hls"] = S(P(x, "hls_h264")), ["mp4"] = S(P(P(x, "mp4"), "max")) }).Where(x => (string)x["hls"] != "" || (string)x["mp4"] != "").ToArray()),
                 ["recursos"] = new JsonArray(L(P(d, "categories")).Select(x => (JsonNode)I(P(x, "id"))).ToArray()), ["controle"] = T(P(d, "controller_support")), ["metacritic"] = I(P(P(d, "metacritic"), "score")),
                 ["portugues"] = br < 0 ? "" : idiomas[br..Math.Min(idiomas.Length, br + 28)].Contains('*') ? "audio" : "texto", ["min"] = T(P(req, "minimum")), ["rec"] = T(P(req, "recommended")),
-                ["dlcs"] = new JsonArray(L(P(d, "dlc")).Select(x => (JsonNode)I(x)).Where(x => (int)x > 0).Take(60).ToArray()), ["base"] = I(P(P(d, "fullgame"), "appid")), ["baseNome"] = T(P(P(d, "fullgame"), "name"))
+                ["dlcs"] = new JsonArray(L(P(d, "dlc")).Select(x => (JsonNode)I(x)).Where(x => (int)x > 0).Take(60).ToArray()), ["edicoes"] = Edicoes(d), ["base"] = I(P(P(d, "fullgame"), "appid")), ["baseNome"] = T(P(P(d, "fullgame"), "name"))
             };
             Directory.CreateDirectory(Pasta); await File.WriteAllTextAsync(f + ".tmp", o.ToJsonString()); File.Move(f + ".tmp", f, true); return o;
         }
         catch (Exception e) { Dados.Log("ficha: " + e.Message); return velha; }
+    }
+    // As versões que a Steam vende na página do jogo (padrão, Deluxe, completa...), com o preço de cada uma
+    static JsonArray Edicoes(JsonNode d)
+    {
+        var l = new JsonArray();
+        foreach (var s in L(P(d, "package_groups")).Where(g => T(P(g, "name")) == "default").SelectMany(g => L(P(g, "subs"))).Take(8))
+        {
+            string n = System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(T(P(s, "option_text")), "<[^>]+>", "")); int i = n.LastIndexOf(" - "); if (i > 0 && System.Text.RegularExpressions.Regex.IsMatch(n[i..], @"\d")) n = n[..i];
+            int p = I(P(s, "price_in_cents_with_discount")); if (n.Trim() != "" && p > 0) l.Add(new JsonObject { ["nome"] = n.Trim(), ["preco"] = p });
+        }
+        return l;
     }
     static JsonArray Textos(JsonNode n) => new(L(n).Select(x => (JsonNode)T(x)).ToArray());
 

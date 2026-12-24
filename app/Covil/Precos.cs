@@ -84,7 +84,7 @@ sealed partial class Precos
     object Item(Jogo j, Meu t, Dictionary<string, Desejo> d, string porque = "", string larga = "")
     {
         var q = d.GetValueOrDefault(j.Id);
-        return new { id = j.Id, app = j.App, nome = j.Nome, preco = j.Preco, normal = j.Normal, corte = j.Corte, loja = j.Loja, selo = Selo(j.Preco, j.Normal, j.Minimo), ate = j.Ate, tenho = Tem(j, t), desejo = q != null, alvo = q?.Alvo ?? 0, imagem = FotoDe(j), larga, porque, semPreco = j.SemPreco, breve = j.Breve, estilos = j.Estilos.Take(3).Select(x => estilos.GetValueOrDefault(x, "")).Where(x => x != "") };
+        return new { id = j.Id, app = j.App, nome = j.Nome, preco = j.Preco, normal = j.Normal, corte = j.Corte, loja = j.Loja, selo = Selo(j.Preco, j.Normal, j.Minimo), ate = j.Ate, tenho = Tem(j, t), desejo = q != null, alvo = q?.Alvo ?? 0, imagem = FotoDe(j), larga, porque, semPreco = j.SemPreco, breve = j.Breve, sai = j.Breve && j.Dia > 0 ? j.Dia * 86400L : 0, estilos = j.Estilos.Take(3).Select(x => estilos.GetValueOrDefault(x, "")).Where(x => x != "") };
     }
     static bool Tem(Jogo j, Meu t) => j.App > 0 && t.Apps.Contains(j.App) || t.Nomes.Contains(j.Chave);
     Meu Meus() { var m = tenho(); return m with { Nomes = m.Nomes.Select(Chave).ToHashSet() }; }
@@ -106,6 +106,7 @@ sealed partial class Precos
     {
         var todos = jogos.Values.Where(j => Serve(j, t)); int hoje = (int)(DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 86400);
         if (chave == "vendidos") return vendidos.Select(x => jogos.GetValueOrDefault(x)).Where(j => j != null && Serve(j, t));
+        if (chave == "breve") return jogos.Values.Where(j => !j.Extra && !j.Adulto && j.Breve && j.Preco > 0 && !Tem(j, t)).OrderBy(j => j.Dia == 0).ThenBy(j => j.Dia);
         if (chave.StartsWith("estudio:")) { string q = Chave(chave[8..]); var n = casas.Select((c, i) => (c, i)).Where(x => Chave(x.c) == q).Select(x => x.i).ToHashSet(); return jogos.Values.Where(j => !j.Extra && !j.Adulto && j.Preco > 0 && j.Casas.Any(n.Contains)).OrderBy(j => j.Pop); }
         if (chave == "novidades") return todos.Where(j => j.Dia > hoje - 180 && j.Dia <= hoje && j.Votos >= 100 && j.Nota >= 70).OrderByDescending(j => j.Votos / (20.0 + hoje - j.Dia));
         if (chave == "minimo") return todos.Where(j => Bom(j) && j.Corte >= 20 && j.Minimo > 0 && j.Preco <= j.Minimo).OrderBy(j => j.Pop);
@@ -162,7 +163,7 @@ sealed partial class Precos
                 destaque = destaque.Select((j, i) => Item(j, t, q, i == 0 ? Porque(j, meusJogos) : "", i == 0 && j.App > 0 ? SteamDetalhes.De(j.App)?.Larga ?? "" : "")).ToList(),
                 parecidos = parecidos.Where(p => p.Itens.Count >= 4).Select(p => new { jogo = p.Jogo, itens = p.Itens.Select(I).ToList() }).ToList(),
                 filas = new[] { ("vendidos", "Mais vendidos", mais), ("novidades", "Novidades", novos), ("minimo", "Menor preço da história", minimo) }.Where(x => x.Item3.Count >= 3).Select(x => new { chave = x.Item1, nome = x.Item2, itens = x.Item3.Select(I).ToList() }).ToList(),
-                estilos = EstilosDaLoja.Where(e => estilos.ContainsKey(e)).Select(e => new { id = e, nome = estilos[e] }).ToList(),
+                estilos = EstilosDaLoja.Where(e => estilos.ContainsKey(e)).Select(e => new { id = e, nome = estilos[e], imagem = CaraDo(e) }).ToList(),
                 desejos = quero.Where(x => x.j != null && !Tem(x.j, t)).OrderByDescending(x => x.d.Desde).Select(x => Item(x.j, t, q)).ToList()
             };
             string texto = JsonSerializer.Serialize(m); if (texto == ultima) return; ultima = texto; enviar(m); // igual ao que a página já tem: não manda
@@ -171,6 +172,16 @@ sealed partial class Precos
     }
     // Ação, Aventura, RPG, Estratégia, Simulação, Terror, Mundo aberto, Sobrevivência, Corrida, Esportes, Cooperativo, Tiro, Quebra-cabeça, Plataforma, Luta, Roguelike, Metroidvania, Boa trama, Relaxante
     static readonly int[] EstilosDaLoja = { 19, 21, 122, 9, 599, 1667, 1695, 1662, 699, 701, 1685, 1774, 1664, 1625, 1743, 1716, 1628, 1742, 1654 };
+
+    // A imagem de cada estilo: um jogo conhecido em que ele vem entre os primeiros, sem repetir jogo
+    readonly Dictionary<int, string> caras = new(); DateTime carasDe;
+    string CaraDo(int e)
+    {
+        if (carasDe != quando) { caras.Clear(); carasDe = quando; var ja = new HashSet<string>(); foreach (var x in EstilosDaLoja) { var j = jogos.Values.Where(j => j.Foto != "" && !j.Extra && !j.Adulto && j.Votos >= 5000 && !ja.Contains(j.Id) && Array.IndexOf(j.Estilos, x) is >= 0 and < 4).OrderBy(j => Array.IndexOf(j.Estilos, x) * 150 + j.Pop).FirstOrDefault(); if (j != null) { ja.Add(j.Id); caras[x] = FotoDe(j); } } }
+        return caras.GetValueOrDefault(e, "");
+    }
+    // Outras versões deste jogo na lista de preços (Deluxe, Completa...)
+    List<object> OutrasEdicoes(Jogo j) { string k = Chave(Curto(j.Nome)); if (k.Length < 3) return new(); return jogos.Values.Where(x => x != j && !x.Extra && x.Preco > 0 && x.Chave.StartsWith(k) && Chave(Curto(x.Nome)) == k && (x.Chave != k || j.Chave != k)).OrderBy(x => x.Preco).Take(4).Select(x => (object)new { id = x.Id, nome = x.Nome, preco = x.Preco, loja = x.Loja }).ToList(); }
 
     public void PaginaPronta() { ultima = ""; Renovar(); }
     // As DLCs de um jogo, com o melhor preço que se conhece
@@ -193,16 +204,16 @@ sealed partial class Precos
         Task det = j.App > 0 ? SteamDetalhes.Buscar(new[] { j.App }, TimeSpan.FromHours(3)) : Task.CompletedTask;
         lock (fatias) if (fatias.TryGetValue(parte, out var g) && DateTime.Now - g.Quando < TimeSpan.FromHours(2)) f = g.Dados;
         if (f == null && !fora) try { f = JsonNode.Parse(await Baixar("j/" + parte + ".json.gz")) as JsonObject ?? new(); lock (fatias) fatias[parte] = (DateTime.Now, f); } catch (Exception e) { Dados.Log("loja (ofertas): " + e.Message); falhou = true; }
-        await det; var d = j.App > 0 ? SteamDetalhes.De(j.App) : null; var ofertas = new List<(string Loja, int Preco, int Normal, int Corte, string Url, string Cupom, long Ate)>();
-        foreach (var n in f?[id] as JsonArray ?? new()) if (n is JsonArray a && a.Count >= 7 && ((string)a[4] ?? "").StartsWith("https://")) ofertas.Add((lojas.GetValueOrDefault(a[0]?.ToString() ?? "", "Loja"), (int?)a[1] ?? 0, (int?)a[2] ?? 0, (int?)a[3] ?? 0, (string)a[4], (string)a[5] ?? "", (long?)a[6] ?? 0));
-        if (fora && d is { Preco: >= 0 }) ofertas.Add(("Steam", d.Preco, d.Normal, j.Corte, "https://store.steampowered.com/app/" + j.App + "/", "", 0));
-        if (d is { Preco: >= 0 }) { int i = ofertas.FindIndex(o => o.Loja == "Steam"); if (i >= 0) { var o = ofertas[i]; ofertas[i] = (o.Loja, d.Preco, d.Normal, d.Normal > 0 ? (int)Math.Round(100 - 100.0 * d.Preco / d.Normal) : 0, o.Url, "", o.Preco == d.Preco ? o.Ate : 0); } } // o preço oficial da Steam, na hora
+        await det; var d = j.App > 0 ? SteamDetalhes.De(j.App) : null; var ofertas = new List<(string Loja, int Preco, int Normal, int Corte, string Url, string Cupom, long Ate, string Ativa)>();
+        foreach (var n in f?[id] as JsonArray ?? new()) if (n is JsonArray a && a.Count >= 7 && ((string)a[4] ?? "").StartsWith("https://")) ofertas.Add((lojas.GetValueOrDefault(a[0]?.ToString() ?? "", "Loja"), (int?)a[1] ?? 0, (int?)a[2] ?? 0, (int?)a[3] ?? 0, (string)a[4], (string)a[5] ?? "", (long?)a[6] ?? 0, a.Count > 7 ? (string)a[7] ?? "" : ""));
+        if (fora && d is { Preco: >= 0 }) ofertas.Add(("Steam", d.Preco, d.Normal, j.Corte, "https://store.steampowered.com/app/" + j.App + "/", "", 0, ""));
+        if (d is { Preco: >= 0 }) { int i = ofertas.FindIndex(o => o.Loja == "Steam"); if (i >= 0) { var o = ofertas[i]; ofertas[i] = (o.Loja, d.Preco, d.Normal, d.Normal > 0 ? (int)Math.Round(100 - 100.0 * d.Preco / d.Normal) : 0, o.Url, "", o.Preco == d.Preco ? o.Ate : 0, o.Ativa); } } // o preço oficial da Steam, na hora
         ofertas = ofertas.OrderBy(o => o.Preco).ToList(); links[id] = ofertas.Select(o => (o.Loja, o.Url)).ToList(); int melhor = ofertas.Count > 0 ? ofertas[0].Preco : j.Preco, normal = ofertas.Count > 0 ? ofertas.Max(o => o.Normal) : j.Normal; var q = Quero().GetValueOrDefault(id);
         enviar(new
         {
-            tipo = "produto", id, nome = j.Nome, falhou, ofertas = ofertas.Select(o => new { loja = o.Loja, preco = o.Preco, normal = o.Normal, corte = o.Corte, cupom = o.Cupom, ate = o.Ate > 0 ? DateTimeOffset.FromUnixTimeSeconds(o.Ate) : (DateTimeOffset?)null }).ToList(),
+            tipo = "produto", id, nome = j.Nome, falhou, ofertas = ofertas.Select(o => new { loja = o.Loja, preco = o.Preco, normal = o.Normal, corte = o.Corte, cupom = o.Cupom, ativa = o.Ativa, ate = o.Ate > 0 ? DateTimeOffset.FromUnixTimeSeconds(o.Ate) : (DateTimeOffset?)null }).ToList(),
             selo = Selo(melhor, normal, j.Minimo), minimo = j.Minimo > 0 ? Math.Min(j.Minimo, melhor > 0 ? melhor : j.Minimo) : 0, minimoAno = j.Ano, minimoTres = j.Tres, tenho = Tem(j, Meus()), breve = d?.Breve ?? j.Breve, estilos = j.Estilos.Take(4).Select(x => estilos.GetValueOrDefault(x, "")).Where(x => x != ""), desejo = q != null, alvo = q?.Alvo ?? 0, app = j.App,
-            larga = d?.Larga ?? "", texto = d?.Texto ?? "", telas = d?.Telas ?? new(), nota = d?.Nota ?? 0, votos = d?.Votos ?? 0, estudio = d?.Estudio ?? "", ano = d?.Ano ?? 0
+            edicoes = OutrasEdicoes(j), larga = d?.Larga ?? "", texto = d?.Texto ?? "", telas = d?.Telas ?? new(), nota = d?.Nota ?? 0, votos = d?.Votos ?? 0, estudio = d?.Estudio ?? "", ano = d?.Ano ?? 0
         });
     }
 
