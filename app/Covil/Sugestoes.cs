@@ -42,18 +42,18 @@ sealed partial class Precos
     static Rodada LerRodada() { try { if (File.Exists(ArquivoRodada)) return JsonSerializer.Deserialize<Rodada>(File.ReadAllText(ArquivoRodada)) ?? new(); } catch { } return new(); }
     void Virar(bool pediram) { rodada.Vistos = rodada.Escolha.Concat(rodada.Vistos).Distinct().Take(60).ToList(); rodada.Escolha = new(); rodada.Troca = pediram && rodada.Numero == Agora3h ? rodada.Troca + 1 : 0; rodada.Numero = Agora3h; }
 
-    // 5 em cima (em promoção, se houver) e 12 logo abaixo. Dentro da mesma rodada a escolha não muda.
+    // 5 em cima (em promoção, se houver) e 8 logo abaixo. Dentro da mesma rodada a escolha não muda.
     (List<Jogo> Cima, List<Jogo> Mais) Sugerir(Meu t, Dictionary<int, double> g)
     {
         lock (trava) { rodada ??= LerRodada(); if (rodada.Numero != Agora3h) Virar(false); }
         int hoje = (int)(DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 86400); var pode = jogos.Values.Where(j => Serve(j, t)).ToList(); var bons = pode.Where(j => j.Votos >= 3000 && j.Nota >= 78).ToList(); if (bons.Count < 60) bons = pode.Where(Bom).ToList();
         var guardados = rodada.Escolha.Select(x => jogos.GetValueOrDefault(x)).Where(j => j != null && Serve(j, t)).ToList();
         int quantos = t.Jogados.Count(m => m.Minutos >= 30); // na primeira vez a biblioteca vai chegando: com bem mais jogos, escolhe de novo
-        if (guardados.Count >= 14 && quantos <= rodada.Base * 1.3 + 2) return (guardados.Take(5).ToList(), guardados.Skip(5).ToList());
+        if (guardados.Count >= 11 && quantos <= rodada.Base * 1.3 + 2) return (guardados.Take(5).ToList(), guardados.Skip(5).ToList());
         var vistos = rodada.Vistos.ToHashSet(); var curtos = Curtos(t);
         var l = bons.Select(j => (j, v: Valor(j, g, hoje))).OrderByDescending(x => x.v).Where(x => !curtos.Contains(Chave(Curto(x.j.Nome)))).Take(170).Select(x => (x.j, v: x.v * (.7 + .6 * Sorte(x.j.Id, Vez)) * (vistos.Contains(x.j.Id) ? .55 : 1))).OrderByDescending(x => x.v).Select(x => x.j).ToList();
         var cima = l.Where(j => j.Corte >= 20 && j.Foto != "").Take(5).ToList(); if (cima.Count < 5) cima = cima.Concat(l.Where(j => !cima.Contains(j))).Take(5).ToList();
-        var mais = l.Where(j => !cima.Contains(j)).Take(12).ToList();
+        var mais = l.Where(j => !cima.Contains(j)).Take(8).ToList();
         if (t.Jogados.Count > 0) lock (trava) { rodada.Base = quantos; rodada.Escolha = cima.Concat(mais).Select(j => j.Id).ToList(); try { File.WriteAllText(ArquivoRodada, JsonSerializer.Serialize(rodada)); } catch (Exception e) { Dados.Log("sugestões: " + e.Message); } }
         return (cima, mais);
     }
@@ -76,7 +76,7 @@ sealed partial class Precos
             if (r.Count == 4) break; var tip = Tipicos(b.J); if (tip.Length < 2) continue; var chave = tip.Take(3).ToArray(); if (!ja.Add(string.Join(",", chave.OrderBy(x => x)))) continue; // mesma receita de outro jogo daria a mesma fileira
             var junto = pode.Where(j => chave.All(e => Array.IndexOf(j.Estilos, e) >= 0)).ToList(); if (junto.Count < 14) junto = junto.Concat(pode.Where(j => !junto.Contains(j) && chave.Count(e => Array.IndexOf(j.Estilos, e) >= 0) >= 2)).ToList();
             double V(Jogo j) => Math.Log(1 + j.Votos) * j.Nota * (1 + .3 * tip.Intersect(j.Estilos).Sum(e => raro.GetValueOrDefault(e)));
-            var l = usa(junto.OrderByDescending(V).Where(j => !curtos.Contains(Chave(Curto(j.Nome)))).Take(26).OrderByDescending(j => V(j) * (.8 + .4 * Sorte(j.Id, Vez))), 12); if (l.Count >= 6) r.Add((b.Nome, l));
+            var l = usa(junto.OrderByDescending(V).Where(j => !curtos.Contains(Chave(Curto(j.Nome)))).Take(26).OrderByDescending(j => V(j) * (.8 + .4 * Sorte(j.Id, Vez))), 8); if (l.Count >= 6) r.Add((b.Nome, l));
         }
         return r;
     }
@@ -92,7 +92,7 @@ sealed partial class Precos
             var apps = t.Jogados.Where(m => m.App > 0 && m.Minutos >= 300).OrderByDescending(m => m.Minutos).Take(12).Select(m => m.App).ToList(); var ids = new List<int>();
             foreach (var a in apps) { var f = await Covil.Lojas.SteamFicha.Buscar(a); ids.AddRange((f?["dlcs"] as System.Text.Json.Nodes.JsonArray ?? new()).Select(x => (int)x).Take(20)); await Task.Delay(400); }
             var donos = DlcsQueTenho(); ids = ids.Where(a => !donos.Contains(a)).Distinct().ToList(); if (ids.Count > 0) await Covil.Lojas.SteamDetalhes.Buscar(ids, TimeSpan.FromHours(12));
-            dlcs = ids.Select(a => Pegar("app:" + a)).Where(j => j is { SemPreco: false, Adulto: false } && j.Corte >= 20).OrderByDescending(j => j.Corte).Take(12).ToList(); dlcsQuando = DateTime.Now; if (dlcs.Count > 0) Renovar();
+            dlcs = ids.Select(a => Pegar("app:" + a)).Where(j => j is { SemPreco: false, Adulto: false } && j.Corte >= 20).OrderByDescending(j => j.Corte).Take(8).ToList(); dlcsQuando = DateTime.Now; if (dlcs.Count > 0) Renovar();
         }
         catch (Exception e) { Dados.Log("dlcs: " + e.Message); dlcsQuando = DateTime.Now.AddHours(-5); }
         finally { dlcsVindo = false; }
