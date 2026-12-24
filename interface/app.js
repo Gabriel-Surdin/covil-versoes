@@ -63,7 +63,7 @@ function pintarFundo() {
   f.dataset.tela = E.tela;
   if (!src) { f.dataset.src = ''; f.innerHTML = ''; return; }
   if (!f.firstChild) f.innerHTML = '<div class="artes"></div><div class="lava"></div>';
-  f.lastChild.className = 'lava';
+  f.lastChild.className = E.tela === 'produto' ? 'lava total' : 'lava';
   if (f.dataset.src === src) return;
   f.dataset.src = src;
   const i = new Image(); i.alt = ''; i.onload = () => { if (f.dataset.src !== src || !f.firstChild) return; f.firstChild.append(i); requestAnimationFrame(() => i.classList.add('on')); [...f.firstChild.children].slice(0, -1).forEach((v) => setTimeout(() => v.remove(), 700)); };
@@ -86,7 +86,7 @@ function desenhar() {
     for (const t of document.querySelectorAll('#pag .trilho')) t.scrollLeft = lugar['>' + t.dataset.fila] || 0;
     if (!mesma && !$('#cima').firstChild) r.focus({ preventScroll: true });
   }
-  ultimoHtml = html; if (E.tela === 'loja') setasDosTrilhos();
+  ultimoHtml = html; if (E.tela === 'loja') setasDosTrilhos(); ligarVideo();
   if (E.busca !== null) listar();
   trocar($('#jan'), `<button aria-label="Minimizar" data-jan="minimizar">${ic('minus', 14)}</button><button aria-label="${E.max ? 'Restaurar tamanho' : 'Maximizar'}" data-jan="tamanho">${ic(E.max ? 'cards' : 'square', 13)}</button><button aria-label="Fechar" data-jan="fechar">${ic('x', 14)}</button>`);
 }
@@ -95,7 +95,7 @@ const guardarLugar = () => { const l = $('.rola'); if (l) lugar[ultima] = l.scro
 function ir(tela, parte, jogo) {
   if (tela === 'busca') return abrirBusca();
   if (!TELAS[tela]) return;
-  guardarLugar(); const novo = tela !== E.tela || (jogo && jogo !== (tela === 'produto' ? Bib.produto.id : Bib.jogo));
+  guardarLugar(); pararVideo(); const novo = tela !== E.tela || (jogo && jogo !== (tela === 'produto' ? Bib.produto.id : Bib.jogo));
   if (novo) { const f = document.activeElement; E.volta.push({ tela: E.tela, jogo: Bib.jogo, produto: Bib.produto, f: Bib.f, rola: lugar[ultima] || 0, foco: f && f.dataset ? f.dataset.k : '' }); if (E.volta.length > 30) E.volta.shift(); }
   if (avisoDe === tela) { $('#aviso').innerHTML = ''; avisoDe = ''; } // já chegou aonde o aviso levava
   E.tela = tela; if (jogo) { if (tela === 'produto') Bib.produto = jogo === (Bib.proximo || {}).id ? Bib.proximo : { id: jogo, nome: '' }; else Bib.jogo = jogo; } if (parte && AJUSTES[parte]) E.parte = parte;
@@ -104,7 +104,7 @@ function ir(tela, parte, jogo) {
 // Volta para a tela de antes do jeito que ela estava: mesmo filtro, mesmo ponto, mesmo item
 function voltar() {
   const v = E.volta.pop(); if (!v) { if (['jogo', 'produto'].includes(E.tela)) { E.tela = E.tela === 'jogo' ? 'biblioteca' : 'loja'; desenhar(); } return; }
-  guardarLugar(); E.tela = v.tela; Bib.jogo = v.jogo; Bib.produto = v.produto; Bib.f = v.f; lugar[onde()] = v.rola; desenhar();
+  guardarLugar(); pararVideo(); E.tela = v.tela; Bib.jogo = v.jogo; Bib.produto = v.produto; Bib.f = v.f; lugar[onde()] = v.rola; desenhar();
   const e = v.foco && document.querySelector(`#pag [data-k="${CSS.escape(v.foco)}"]`); if (e) e.focus({ preventScroll: true });
 }
 // Mudou o que a lista mostra: começa do topo
@@ -176,6 +176,11 @@ const ACOES = {
   desconectar: (d) => caixa('Desconectar ' + esc(d.nome) + '?', '<p class="fr">Para ver a biblioteca inteira de novo, você vai precisar entrar na conta.</p><div class="lin" style="justify-content:flex-end"><button class="bt" data-acao="fechar-cima">Cancelar</button><button class="bt p" id="ok">Desconectar</button></div>', (r) => { r.querySelector('#ok').onclick = () => { fecharCima(); pedir('sair-da-conta', d.id); aviso(d.nome + ' desconectada'); }; r.querySelector('#ok').focus(); }),
   'todas-versoes': () => { Bib.todasVersoes = Bib.jogo; desenhar(); },
   'fonte-precos': () => mandar('jogo', { acao: 'fonte-precos' }),
+  tocar: () => { Fi.tocando = true; desenhar(); },
+  'ler-tudo': () => { const a = appDaTela(); Fi.aberto[a] = !Fi.aberto[a]; desenhar(); },
+  'mais-analises': () => { pedirAnalises(appDaTela(), true); desenhar(); },
+  'de-novo-analises': () => { pedirAnalises(appDaTela()); desenhar(); },
+  'atualizar-bib': () => { Bib.atualizando = true; desenhar(); mandar('jogo', { acao: 'atualizar-tudo' }); },
   'so-promo': () => mudarLista({ promo: !(Bib.vista === 'desejos' ? Bib.ordemDesejos : Bib.lista).promo }),
   'mais-da-lista': () => { Bib.lista.n += 48; Bib.lista.pedindo = true; pedirLista(); desenhar(); },
   'limpar-loja': () => { const c = $('#buscaloja'); if (c) c.value = ''; buscarLoja(''); },
@@ -197,6 +202,10 @@ document.addEventListener('click', (e) => {
   else if (d.produto) abrirProduto(d.produto);
   else if (d.comprar) comprar(d.comprar);
   else if (d.deseja) desejar(d.deseja);
+  else if (d.ficha) abrirAba(d.ficha);
+  else if (d.midia) irMidia(+d.midia);
+  else if (d.idioma) { Fi.idioma = d.idioma; pedirAnalises(appDaTela()); desenhar(); }
+  else if (d.ler) { if (!Fi.lidas.delete(d.ler)) Fi.lidas.add(d.ler); desenhar(); }
   else if (d.vista) verNaLoja(d.vista);
   else if (d.trilho) andarTrilho(d.trilho, +d.para);
   else if (d.parecido) { Bib.parecido = d.parecido; desenhar(); }
@@ -220,6 +229,7 @@ document.addEventListener('keydown', (e) => {
     if (e.target.id === 'buscaloja') { e.target.value = ''; e.target.blur(); return buscarLoja(''); }
     return ['jogo', 'produto'].includes(E.tela) ? voltar() : undefined;
   }
+  if (['ArrowLeft', 'ArrowRight'].includes(e.key) && !$('#cima').firstChild && $('.palco') && !e.target.closest('input,video')) { const b = $('.palco .' + (e.key === 'ArrowRight' ? 'dir' : 'esq')); if (b) { e.preventDefault(); irMidia(+b.dataset.midia); } return; }
   const mi = document.activeElement && document.activeElement.closest('.menu');
   if (mi && ['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); const l = [...mi.querySelectorAll('.mi')], i = l.indexOf(document.activeElement); l[(i + (e.key === 'ArrowDown' ? 1 : l.length - 1)) % l.length].focus(); return; }
   if (E.busca !== null && ['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) {
@@ -259,7 +269,7 @@ const RECEBE = {
   ajustes: (m) => { const { tipo, ...a } = m; Object.assign(E.aj, a); desenhar(); },
   atualizacao: (m) => { const antes = E.atu.estado; E.atu = m; desenhar(); if (m.estado === 'pronta' && antes !== 'pronta' && E.parte + E.tela !== 'Sistemaajustes') aviso('A versão ' + m.versao + ' está pronta', 'Instalar agora', ACOES.instalar); },
   janela: (m) => { if (E.max !== m.max) { E.max = m.max; desenhar(); } },
-  foco: (m) => document.documentElement.classList.toggle('sem-foco', !m.ativo),
+  foco: (m) => { document.documentElement.classList.toggle('sem-foco', !m.ativo); const v = $('#video'); if (v && !m.ativo) v.pause(); },
   ir: (m) => m.tela === 'jogo' && m.jogo ? abrirJogo(m.jogo) : ir(m.tela)
 };
 if (app) app.addEventListener('message', (e) => { const m = e.data || {}; if (Object.hasOwn(RECEBE, m.tipo)) RECEBE[m.tipo](m); });

@@ -69,11 +69,16 @@ function telaInicio() {
     <div class="fileira">${l.map((x) => `<button class="capa ${x.id === j.id ? 'on' : ''}" data-k="${esc(x.id)}" data-abre="${esc(x.id)}" data-foco="${esc(x.id)}" aria-label="${esc(x.nome)}"><span class="semcapa">${img(x.capa) ? '' : esc(x.nome)}</span>${img(x.capa)}</button>`).join('')}</div></div>`;
 }
 
+// Quando as lojas foram perguntadas pela última vez, e o botão para perguntar agora
+function conferida() {
+  const l = [Bib.steam, ...Bib.lojas.filter((x) => !x.programa)].filter((x) => x.conectada); if (!l.length) return ''; const q = l.map((x) => x.quando).filter(Boolean).sort().pop();
+  return `<button class="bt" data-acao="atualizar-bib" title="${q ? 'Conferida ' + esc(quando(q)) : ''}" ${Bib.atualizando ? 'disabled' : ''}>${ic('arrows-clockwise', 16)}${Bib.atualizando ? 'Atualizando…' : 'Atualizar'}</button>`;
+}
 function telaBiblioteca() {
   const f = Bib.f, L = Bib.listas, q = (filtro) => filtrar(Bib.jogos, { filtro, texto: '', ordem: 'nome', colecao: '' }, L).length;
   const fs = [['todos', 'Todos'], ['instalados', 'Instalados'], ['favoritos', 'Favoritos']]; if (L.escondidos.length) fs.push(['escondidos', 'Escondidos']); else if (f.filtro === 'escondidos') f.filtro = 'todos';
   if (!Bib.jogos.length) return `<div class="pag passa ${Bib.chegou ? '' : 'espera'}"><div class="topo"><h1 class="t">Biblioteca</h1></div><div class="vazio">${ic('squares-four', 44)}<h2>${Bib.chegou ? 'Nenhum jogo ainda' : 'Procurando seus jogos…'}</h2>${Bib.chegou ? '<button class="bt p" data-ir="ajustes" data-parte="Lojas" style="margin-top:8px">Conectar uma loja</button>' : ''}</div></div>`;
-  return `<div class="pag"><div class="topo"><h1 class="t">Biblioteca</h1><div class="fontes">${fs.map(([k, n]) => `<button class="fonte ${f.filtro === k && !f.colecao ? 'ativa' : ''}" data-filtro="${k}">${n} <small>${q(k)}</small></button>`).join('')}</div>${Bib.faltam ? `<span class="ap" role="status">Trazendo mais ${Bib.faltam}…</span>` : ''}</div>
+  return `<div class="pag"><div class="topo"><h1 class="t">Biblioteca</h1><div class="fontes">${fs.map(([k, n]) => `<button class="fonte ${f.filtro === k && !f.colecao ? 'ativa' : ''}" data-filtro="${k}">${n} <small>${q(k)}</small></button>`).join('')}</div>${conferida()}${Bib.faltam ? `<span class="ap" role="status">Trazendo mais ${Bib.faltam}…</span>` : ''}</div>
     <div class="lin"><label class="campo" style="width:230px">${ic('magnifying-glass', 16)}<input id="filtro" value="${esc(f.texto)}" placeholder="Filtrar por nome" aria-label="Filtrar por nome" autocomplete="off" spellcheck="false"></label>
       <button class="bt" data-menu="ordem">${ic('sort-ascending', 16)}${ORDENS[E.aj.ordem]}</button>${variasLojas() ? `<button class="bt" data-menu="loja">${ic('storefront', 16)}${esc(f.loja || 'Todas as lojas')}</button>` : ''}${L.colecoes.map((c) => `<button class="pil ${f.colecao === c.id ? 'ativa' : ''}" data-k="${esc(c.id)}" data-colecao="${esc(c.id)}">${esc(c.nome)}</button>`).join('')}<button class="bt q" data-k="nova" data-acao="nova-colecao" aria-label="Nova coleção" title="Nova coleção">${ic('plus', 16)}</button></div>
     <div class="rola" id="grade">${grade()}</div></div>`;
@@ -87,17 +92,15 @@ function grade() {
 function telaJogo() {
   const j = Bib.por[Bib.jogo]; if (!j) return telaBiblioteca();
   const cols = Bib.listas.colecoes.filter((c) => idsDe(j).some((i) => c.jogos.includes(i)));
-  const S = Bib.sobre[j.id] || {}, V = Bib.saves[j.id];
-  return `<div class="pag"><div><button class="bt solto" data-acao="voltar">${ic('caret-left', 15)}Voltar</button></div><div class="rola"><div class="heroi">
-    <h1 style="font-size:${j.nome.length > 26 ? 44 : 60}px">${esc(j.nome)}</h1>${meta([tempo(j), Bib.rodando === j.id ? 'Jogando agora' : dia(j.ultima), j.instalado && tamanho(j.tamanho), lojasDe(j), j.estudio, j.ano || ''])}
+  const S = Bib.sobre[j.id] || {}, D = Fi.fichas[S.app], lado = blocoSaves(j, Bib.saves[j.id]) + detalhes(S.app, D, { produto: S.produto });
+  return `<div class="pag"><div><button class="bt solto" data-acao="voltar">${ic('caret-left', 15)}Voltar</button></div><div class="rola"><div class="heroi baixo">
+    <h1 style="font-size:${j.nome.length > 26 ? 44 : 60}px">${esc(j.nome)}</h1>${meta([tempo(j), Bib.rodando === j.id ? 'Jogando agora' : dia(j.ultima), j.instalado && tamanho(j.tamanho), lojasDe(j)])}
     <div class="acoes">${botao(j)}${mais(j)}</div>${cols.length ? `<div class="lin g8">${cols.map((c) => `<button class="pil" data-k="${esc(c.id)}" data-colecao="${esc(c.id)}">${esc(c.nome)}</button>`).join('')}</div>` : ''}</div>
-    <div class="blocos">${blocoSaves(j, V)}${S.texto ? `<section class="card a"><h2>Sobre</h2><p data-dado>${esc(S.texto)}</p>${nota(S)}${S.produto ? `<div><button class="bt" data-produto="${esc(S.produto)}">${ic('storefront', 16)}Ver na loja</button></div>` : ''}</section>` : ''}${fitaDeTelas(S.telas)}</div></div></div>`;
+    <div class="duas ${lado ? '' : 'uma'}"><div class="col g16">${corpoDaFicha(S.app, '', S.texto)}</div>${lado ? `<aside class="col g16">${lado}</aside>` : ''}</div></div></div>`;
 }
-const nota = (S) => S.votos >= 10 ? `<span class="ap">${S.nota}% gostaram, de ${S.votos.toLocaleString('pt-BR')} análises na Steam</span>` : '';
-const fitaDeTelas = (l) => l && l.length ? `<section class="telas">${l.map((u, i) => `<button class="larga" data-k="${i}" data-tela="${i}" aria-label="Ampliar imagem ${i + 1}">${img(u.replace(/\.jpg(\?.*)?$/, '.600x338.jpg$1'), true) || img(u, true)}</button>`).join('')}</section>` : '';
 function verTelas(n) {
-  const l = (E.tela === 'produto' ? Bib.produto.telas : (Bib.sobre[Bib.jogo] || {}).telas) || []; if (!l.length) return; Bib.visor = (n + l.length) % l.length; if (!$('#cima').firstChild) deOnde = document.activeElement;
-  trocar($('#cima'), `<div class="veu visor"><button class="fecha" tabindex="-1" aria-label="Fechar" data-acao="fechar-cima"></button>${img(l[Bib.visor])}<button class="bt q esq" aria-label="Anterior" data-tela="${Bib.visor - 1}">${ic('arrow-left', 18)}</button><button class="bt q dir" aria-label="Próxima" data-tela="${Bib.visor + 1}">${ic('arrow-right', 18)}</button><button class="bt q sai" aria-label="Fechar" data-acao="fechar-cima">${ic('x', 18)}</button></div>`);
+  const D = Fi.fichas[appDaTela()], F = D && D.ficha, l = F ? F.fotos : []; if (!l.length) return; Bib.visor = (n + l.length) % l.length; if (!$('#cima').firstChild) deOnde = null; Fi.midia[D.app] = F.videos.length + Bib.visor; desenhar();
+  trocar($('#cima'), `<div class="veu visor"><button class="fecha" tabindex="-1" aria-label="Fechar" data-acao="fechar-cima"></button>${img(l[Bib.visor].g)}<button class="bt q esq" aria-label="Anterior" data-tela="${Bib.visor - 1}">${ic('arrow-left', 18)}</button><button class="bt q dir" aria-label="Próxima" data-tela="${Bib.visor + 1}">${ic('arrow-right', 18)}</button><button class="bt q sai" aria-label="Fechar" data-acao="fechar-cima">${ic('x', 18)}</button></div>`);
 }
 
 // ---------- saves ----------
@@ -130,7 +133,7 @@ function telaDownloads() {
   const [d, ...resto] = l, j = Bib.por[d.id], n = (v, r) => `<span class="col"><span class="num">${v}</span><span class="ap">${r}</span></span>`, t = numerosDl(d);
   return `<div class="pag"><div class="topo"><h1 class="t">Downloads</h1></div><div class="rola"><div class="col g30"><div class="larga" style="border-radius:26px;min-height:250px">${img(j.larga)}<div style="position:absolute;inset:0;background:linear-gradient(90deg,color-mix(in srgb,var(--lav) 94%,transparent),color-mix(in srgb,var(--lav) 62%,transparent) 60%,color-mix(in srgb,var(--lav) 25%,transparent))"></div>
     <div class="col g16" style="position:relative;padding:28px 30px"><div class="lin" style="justify-content:space-between"><div class="col" style="gap:6px"><span class="fr" style="font-weight:600">${d.atualizacao ? 'Atualização' : 'Instalação'}, ${j.loja}</span><h1 style="font-size:40px">${esc(j.nome)}</h1></div>${d.nosso ? botoesDl(d) : `<button class="bt" data-jogo="downloads" ${Bib.ocupado.downloads ? 'disabled' : ''}>${ic('arrow-square-out', 16)}${Bib.ocupado.downloads ? 'Abrindo a Steam…' : 'Pausar ou cancelar na Steam'}</button>`}</div>
-    ${d.estado === 'erro' ? '' : `<div class="lin" style="gap:44px">${d.ativo && d.estado !== 'instalando' ? n(t.falta, 'Tempo que falta') + n(t.vel, 'Velocidade') : n(t.falta, 'Agora')}${n(t.baixado, 'Baixado')}</div>`}${d.estado === 'erro' ? `<b role="alert">${esc(d.erro)}</b>` : ''}<span class="barra g"><i style="width:${pct(d)}%"></i></span></div></div>
+    ${d.estado === 'erro' ? '' : `<div class="lin" style="gap:44px">${d.ativo && d.estado !== 'instalando' ? n(t.falta, 'Tempo que falta') + n(t.vel, 'Velocidade') : n(t.falta, 'Agora')}${n(t.baixado, d.estimado ? 'Baixado, mais ou menos' : 'Baixado')}</div>`}${d.estado === 'erro' ? `<b role="alert">${esc(d.erro)}</b>` : ''}<span class="barra g"><i style="width:${pct(d)}%"></i></span></div></div>
     ${resto.length ? `<section class="col g12"><h2>Na fila</h2><div class="lista">${resto.map((x) => { const y = Bib.por[x.id]; return `<div class="li" data-k="${esc(y.id)}"><button class="lin cresce" data-abre="${esc(y.id)}" style="flex-wrap:nowrap;gap:16px">${img(y.capa)}<span class="cresce"><b>${esc(y.nome)}</b><span class="ap" style="display:block">${esc(textoDl(x))}</span></span></button>${x.nosso ? botoesDl(x) : ''}</div>`; }).join('')}</div></section>` : ''}</div></div></div>`;
 }
 const numerosDl = (d) => ({ falta: d.estado === 'instalando' ? 'Instalando' : d.estado === 'erro' ? 'Parou' : !d.total ? 'Preparando' : !d.ativo ? 'Pausado' : falta((d.total - d.baixado) / d.velocidade) || 'Calculando', vel: d.ativo && d.velocidade ? (d.velocidade / 1048576).toFixed(d.velocidade < 10485760 ? 1 : 0).replace('.', ',') + ' MB/s' : '0 MB/s', baixado: d.total ? (tamanho(d.baixado) || '0 MB') + ' de ' + tamanho(d.total) : 'Nada ainda' });
@@ -274,16 +277,24 @@ function abrirProduto(id) {
   guardarLugar(); const o = acharOferta(id) || {}, g = Bib.gratis.itens.find((x) => x.produto === id) || {}, antes = Bib.produto, novo = antes.id === id && antes.ofertas ? antes : { id, nome: o.nome || g.nome || (Bib.por[Bib.jogo] || {}).nome || '', tenho: o.tenho, desejo: o.desejo, alvo: o.alvo };
   if (E.tela === 'produto' && antes.id === id) return; Bib.proximo = novo; ir('produto', '', id); mandar('jogo', { acao: 'produto', id });
 }
+function compra(p) {
+  const gr = Bib.gratis.itens.find((o) => o.produto === p.id && !o.de && !o.tenho), l = p.ofertas || [], m = l[0], vai = (o) => Bib.ocupado['comprar' + o.loja];
+  const quer = p.tenho ? '' : `<button class="bt ${p.desejo ? 'on' : ''}" data-deseja="${esc(p.id)}" aria-pressed="${!!p.desejo}">${ic(p.desejo ? 'heart!' : 'heart', 16)}${p.desejo ? (p.alvo ? 'Quero por ' + reais(p.alvo) : 'Na lista de desejos') : 'Pôr nos desejos'}</button>`;
+  const dica = (o) => [o.cupom ? 'Com o cupom ' + esc(o.cupom) : '', o.ate ? (o.cupom ? 'até ' : 'Até ') + ate(o.ate) : ''].filter(Boolean).join(', ');
+  if (!p.ofertas) return '<section class="card a compra"></section>';
+  if (p.falhou) return `<section class="card a compra"><h2>Sem internet agora</h2><div><button class="bt" data-jogo="produto" data-id="${esc(p.id)}">Tentar de novo</button></div></section>`;
+  if (!m) return `<section class="card a compra"><h2>${p.tenho ? 'Já é seu' : p.breve ? 'Ainda não está à venda' : 'Sem preço no Brasil agora'}</h2>${gr ? `<button class="jogar" data-resgata="${esc(gr.id)}">${ic('gift!')}Resgatar de graça</button>` : ''}${quer}</section>`;
+  const cheio = Math.max(m.normal, ...l.map((o) => o.normal)), onde = cheio > p.minimo && p.minimo > 0 ? Math.max(0, Math.min(100, (m.preco - p.minimo) / (cheio - p.minimo) * 100)) : 0;
+  return `<section class="card a compra"><h2>${p.tenho ? 'Já é seu' : gr ? 'Grátis na ' + esc(gr.loja) + (gr.ate ? ' até ' + ate(gr.ate) : '') : SELOS[p.selo] || 'Preço'}</h2>
+    <div class="grandao">${precoDe(m)}<span class="ap">Na ${esc(m.loja)}${dica(m) ? '. ' + dica(m) : ''}</span></div>
+    ${gr ? `<button class="jogar" data-resgata="${esc(gr.id)}">${ic('gift!')}Resgatar de graça</button>` : p.tenho ? '' : `<button class="jogar" data-comprar="${esc(m.loja)}" ${vai(m) ? 'disabled' : ''}>${vai(m) ? 'Abrindo…' : 'Comprar na ' + esc(m.loja)}</button>`}${quer}
+    ${p.minimo > 0 && cheio > p.minimo ? `<div class="termo" aria-hidden="true"><i style="left:${onde.toFixed(1)}%"></i></div><div class="lin termo-l"><span><b>${reais(p.minimo)}</b><small>Menor da história</small></span>${p.minimoAno && p.minimoAno !== p.minimo ? `<span><b>${reais(p.minimoAno)}</b><small>Menor em 1 ano</small></span>` : ''}<span><b>${reais(cheio)}</b><small>Sem desconto</small></span></div>` : ''}
+    ${l.length > 1 ? `<div class="col outras"><h2>Outras lojas</h2>${l.slice(1).map((o) => `<div class="linha" data-k="${esc(o.loja)}"><span><b>${esc(o.loja)}</b>${dica(o) ? `<small>${dica(o)}</small>` : ''}</span>${precoDe({ ...o, normal: 0 })}${p.tenho ? '' : `<button class="bt mini" data-comprar="${esc(o.loja)}" aria-label="Comprar na ${esc(o.loja)}" ${vai(o) ? 'disabled' : ''}>${vai(o) ? 'Abrindo…' : 'Comprar'}</button>`}</div>`).join('')}</div>` : ''}</section>`;
+}
 function telaProduto() {
-  const p = Bib.produto, gr = Bib.gratis.itens.find((o) => o.produto === p.id && !o.de && !o.tenho), m = (p.ofertas || [])[0], num = (n, r) => n > 0 ? `<span class="col"><span class="num" style="font-size:24px">${reais(n)}</span><span class="ap">${r}</span></span>` : '';
-  const quer = `<button class="bt ${p.desejo ? 'on' : ''}" data-deseja="${esc(p.id)}" aria-pressed="${!!p.desejo}">${ic(p.desejo ? 'heart!' : 'heart', 16)}${p.desejo ? (p.alvo ? 'Quero por ' + reais(p.alvo) : 'Na lista de desejos') : 'Pôr nos desejos'}</button>`;
-  const principal = gr ? `<button class="jogar" data-resgata="${esc(gr.id)}">${ic('gift!')}Resgatar de graça</button>` : m && !p.tenho ? `<button class="jogar" data-comprar="${esc(m.loja)}">Comprar por ${reais(m.preco)}</button>` : '';
-  return `<div class="pag"><div><button class="bt solto" data-acao="voltar">${ic('caret-left', 15)}Voltar</button></div><div class="rola"><div class="heroi">
-    <h1 style="font-size:${p.nome.length > 26 ? 44 : 60}px">${esc(p.nome)}</h1>${meta([p.tenho ? 'Já é seu' : p.breve ? 'Ainda não lançou' : '', gr ? 'Grátis na ' + gr.loja + (gr.ate ? ' até ' + ate(gr.ate) : '') : m && !p.tenho ? 'Na ' + m.loja : '', p.estudio, p.ano || '', (p.estilos || []).join(', ')])}
-    <div class="acoes">${principal}${p.tenho ? '' : quer}</div></div>
-    <div class="blocos">${!p.ofertas ? '' : p.falhou ? `<section class="card a"><h2>Sem internet agora</h2><div><button class="bt" data-jogo="produto" data-id="${esc(p.id)}">Tentar de novo</button></div></section>` : p.ofertas.length ? `<section class="card a"><h2>${SELOS[p.selo] || 'Preços'}</h2><div class="lin" style="gap:34px">${num(p.minimo, 'Menor da história')}${num(p.minimoAno, 'Menor em 1 ano')}${num(p.minimoTres, 'Menor em 3 meses')}</div>
-      <div class="col">${p.ofertas.map((o) => { const v = Bib.ocupado['comprar' + o.loja]; return `<div class="linha" data-k="${esc(o.loja)}"><span><b>${esc(o.loja)}</b>${o.cupom || o.ate ? `<small>${[o.cupom ? 'Com o cupom ' + esc(o.cupom) : '', o.ate ? (o.cupom ? 'até ' : 'Até ') + ate(o.ate) : ''].filter(Boolean).join(', ')}</small>` : ''}</span>${precoDe({ ...o, normal: 0 })}<button class="bt" data-comprar="${esc(o.loja)}" aria-label="Comprar na ${esc(o.loja)}" ${v ? 'disabled' : ''}>${v ? 'Abrindo…' : 'Comprar'}</button></div>`; }).join('')}</div></section>` : `<section class="card a"><h2>${p.breve ? 'Ainda não está à venda' : 'Sem preço no Brasil agora'}</h2></section>`}
-    ${p.texto ? `<section class="card a"><h2>Sobre</h2><p data-dado>${esc(p.texto)}</p>${nota(p)}</section>` : ''}${fitaDeTelas(p.telas)}</div></div></div>`;
+  const p = Bib.produto, D = Fi.fichas[p.app];
+  return `<div class="pag"><div><button class="bt solto" data-acao="voltar">${ic('caret-left', 15)}Voltar</button></div><div class="rola"><div class="titulo-jogo"><h1 style="font-size:${p.nome.length > 40 ? 34 : 44}px">${esc(p.nome)}</h1></div>
+    <div class="duas"><div class="col g16">${corpoDaFicha(p.app, p.larga, p.texto)}</div><aside class="col g16">${compra(p)}${detalhes(p.app, D, { estilos: p.estilos })}</aside></div></div></div>`;
 }
 function perguntarOnde(titulo, app, abrir) {
   if (E.aj.resgatar !== 'perguntar') return abrir(E.aj.resgatar);
@@ -329,6 +340,7 @@ function resgatar(id) {
 // ---------- mensagens do app ----------
 let lojaNoMenu = false, ultimaBib = '', ultimaGratis = '', ultimaLoja = '';
 const RECEBE_BIB = {
+  ...RECEBE_FICHA,
   biblioteca: (m) => {
     const t = JSON.stringify(m); if (t === ultimaBib) return; ultimaBib = t; // nada mudou: não redesenha
     Bib.chegou = true; Bib.faltam = m.faltam || 0; Bib.lojas = m.lojas || []; Bib.steam = m.steam;
@@ -342,11 +354,11 @@ const RECEBE_BIB = {
   loja: (m) => { const t = JSON.stringify(m); if (t === ultimaLoja) return; ultimaLoja = t; const novos = Bib.loja.quando !== m.quando; Bib.loja = m; if (!m.tem && E.tela === 'loja') E.tela = 'inicio'; if (novos && Bib.lista.chave) pedirLista(); if (['loja', 'produto', 'gratis'].includes(E.tela) || !lojaNoMenu !== !m.tem) desenhar(); lojaNoMenu = m.tem; },
   'loja-lista': (m) => { const l = Bib.lista; if (m.chave !== l.chave || m.ordem !== l.ordem || m.promo !== l.promo) return; l.itens = m.itens; l.total = m.total; l.pedindo = false; if (E.tela === 'loja') desenhar(); },
   'loja-busca': (m) => { if (m.q !== Bib.busca.q) return; Bib.busca = { q: m.q, itens: m.itens }; if (E.tela === 'loja') desenhar(); },
-  produto: (m) => { solta('produto' + m.id); if (Bib.produto.id === m.id) { Bib.produto = m; desenhar(); } },
-  sobre: (m) => { Bib.sobre[m.id] = m; if (E.tela === 'jogo') desenhar(); },
+  produto: (m) => { solta('produto' + m.id); if (Bib.produto.id === m.id) { Bib.produto = m; desenhar(); } pedirFicha(m.app); },
+  sobre: (m) => { Bib.sobre[m.id] = m; if (E.tela === 'jogo') desenhar(); pedirFicha(m.app); },
   saves: (m) => { Bib.saves[m.id] = m; if (E.tela === 'jogo') desenhar(); },
   nuvens: (m) => { for (const k of Object.keys(Bib.ocupado)) if (k.startsWith('nuvem')) solta(k); Bib.nuvens = m; for (const k in Bib.saves) Bib.saves[k].pasta = m.pasta; desenhar(); if (E.tela === 'jogo') mandar('jogo', { acao: 'sobre', id: Bib.jogo }); },
-  avisar: (m) => m.leva ? aviso(m.texto, 'Ver', () => ir(m.leva), m.leva) : aviso(m.texto),
+  avisar: (m) => m.leva ? aviso(m.texto, m.parte ? 'Entrar' : 'Ver', () => ir(m.leva, m.parte), m.leva) : aviso(m.texto),
   info: (m) => { solta('info' + m.id); if (!Bib.info || Bib.info.id !== m.id || !$('#pasta')) return; Bib.info = { ...m, tamanho: m.tamanho < 0 ? Bib.info.tamanho : m.tamanho, precisa: m.tamanho < 0 ? Bib.info.precisa : m.precisa, erro: m.tamanho < 0 ? Bib.info.erro : m.erro }; pintarInstalar(); },
   fim: (m) => solta(m.acao || ''),
   'nao-fechou': (m) => { solta('parar' + m.id); const j = Bib.por[m.id]; if (j) aviso(j.nome + ' não fechou', 'Forçar', () => pedir('parar-forca', m.id)); }

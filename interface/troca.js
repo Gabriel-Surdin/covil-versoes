@@ -15,6 +15,7 @@ function igualar(a, b) {
     if (v.nodeName === 'IMG') { if (v.getAttribute('src') !== n.getAttribute('src')) v.replaceWith(n); continue; }
     for (const { name, value } of n.attributes) if (v.getAttribute(name) !== value) v.setAttribute(name, value);
     for (const { name } of [...v.attributes]) if (!n.hasAttribute(name)) v.removeAttribute(name);
+    if (v.nodeName === 'VIDEO') continue; // quem cuida dele é o ficha.js
     if (v.nodeName === 'INPUT') { if (v !== document.activeElement && v.value !== (n.getAttribute('value') || '')) v.value = n.getAttribute('value') || ''; continue; }
     igualar(v, n);
   }

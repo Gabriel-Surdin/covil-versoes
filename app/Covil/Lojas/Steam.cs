@@ -12,7 +12,7 @@ static class Steam
     // Peças da Steam que não são jogos
     static readonly HashSet<int> NaoSaoJogos = new() { 228980, 1070560, 1391110, 1628350, 1493710, 2180100 };
 
-    public record Instalacao(int Id, string Nome, bool Pronto, long Tamanho, string Pasta, long Baixado, long Total, bool Ativo);
+    public record Instalacao(int Id, string Nome, bool Pronto, long Tamanho, string Pasta, long Baixado, long Total, bool Ativo, bool Estimado = false);
 
     public static string Pasta
     {
@@ -73,8 +73,9 @@ static class Steam
                 int id = (int)n.Numero("appid"); if (id <= 0 || NaoSaoJogos.Contains(id)) continue;
                 long e = n.Numero("StateFlags"), total = n.Numero("BytesToDownload"), baixado = n.Numero("BytesDownloaded");
                 string pasta = n.Texto("installdir");
+                bool ativo = (e & 0x100400) != 0 && (e & 0x200) == 0; long conta = ativo && total > baixado ? BaixadoNoRegistro(id, total) : 0, certo = baixado; if (conta > baixado) baixado = conta;
                 l.Add(new Instalacao(id, n.Texto("name"), (e & 4) != 0, n.Numero("SizeOnDisk"), pasta == "" ? "" : Path.Combine(b, "common", pasta),
-                    baixado, total > baixado ? total : 0, (e & 0x100400) != 0 && (e & 0x200) == 0));
+                    baixado, total > certo ? total : 0, ativo, baixado > certo));
             }
         }
         return l;
@@ -95,6 +96,22 @@ static class Steam
     public static int Rodando()
     {
         try { using var k = Registry.CurrentUser.OpenSubKey(Chave); return k?.GetValue("RunningAppID") is int i ? i : 0; } catch { return 0; }
+    }
+
+    // A Steam só escreve no arquivo do jogo quanto já baixou quando pausa ou termina. Enquanto baixa, o registro dela diz
+    // quanto havia no começo ("update started : download X/Y") e a velocidade de tempos em tempos: somando, dá o avanço.
+    static long BaixadoNoRegistro(int id, long total)
+    {
+        try
+        {
+            string a = Path.Combine(Pasta, "logs", "content_log.txt"); if (!File.Exists(a)) return 0;
+            using var f = new FileStream(a, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); f.Seek(-Math.Min(f.Length, 2 << 20), SeekOrigin.End); string t = new StreamReader(f).ReadToEnd();
+            var c = Regex.Matches(t, @"\[([\d-]+ [\d:]+)\] AppID " + id + @" update started : download (\d+)/\d+"); if (c.Count == 0) return 0; var cult = System.Globalization.CultureInfo.InvariantCulture;
+            var antes = DateTime.Parse(c[^1].Groups[1].Value, cult); double soma = long.Parse(c[^1].Groups[2].Value), vel = 0;
+            foreach (Match m in Regex.Matches(t[c[^1].Index..], @"\[([\d-]+ [\d:]+)\] Current download rate: ([\d.]+) Mbps")) { var h = DateTime.Parse(m.Groups[1].Value, cult); vel = double.Parse(m.Groups[2].Value, cult) * 125000; soma += Math.Max(0, (h - antes).TotalSeconds) * vel; antes = h; }
+            soma += Math.Clamp((DateTime.Now - antes).TotalSeconds, 0, 120) * vel; return (long)Math.Min(soma, total * .99); // o fim quem diz é a Steam
+        }
+        catch { return 0; }
     }
 
     // Velocidade que a Steam anota no registro dela, em bytes por segundo

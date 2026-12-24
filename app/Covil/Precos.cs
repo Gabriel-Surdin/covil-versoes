@@ -189,6 +189,8 @@ sealed class Precos
     static readonly int[] EstilosDaLoja = { 19, 21, 122, 9, 599, 1667, 1695, 1662, 699, 701, 1685, 1774, 1664, 1625, 1743, 1716, 1628, 1742, 1654 };
 
     public void PaginaPronta() { ultima = ""; Renovar(); }
+    // As DLCs de um jogo, com o melhor preço que se conhece
+    public List<object> Dlcs(List<int> ids, HashSet<int> donos) { var t = Meus(); var q = Quero(); return ids.Select(a => Pegar("app:" + a)).Where(j => j != null).OrderBy(j => donos.Contains(j.App)).ThenBy(j => j.SemPreco).Select(j => (object)new { item = Item(j, t, q), meu = donos.Contains(j.App) }).ToList(); }
     public string Achar(string nome) => porNome.GetValueOrDefault(Chave(nome))?.Id ?? "";
     public string Achar(int app) => porApp.GetValueOrDefault(app)?.Id ?? "";
     public int DesejosNoPreco() { lock (trava) return desejos.Itens.Count(d => jogos.TryGetValue(d.Id, out var j) && NoPreco(d, j)); }

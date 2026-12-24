@@ -123,7 +123,7 @@ try {
   Add-Type -AssemblyName System.Drawing; $cp = [Drawing.Image]::FromFile("$dados\imagens\steam\620-capa.jpg"); Exige ($cp.Width -le 400) "a capa fica no tamanho da tela ($($cp.Width) x $($cp.Height))"; $cp.Dispose()
   Start-Sleep 4; Foto '5-inicio'
   [void](Espera 'desejos da Steam: 2' $n 60); Tela 'Loja'; Start-Sleep 6; Foto '5b-loja-real'
-  Tela 'Biblioteca'; Foto '6-biblioteca'; Acf 570 'Dota 2' 1049602 2000000000 1200000000; Start-Sleep 6; Tela 'Downloads'; Foto '7-downloads'
+  Tela 'Biblioteca'; Foto '6-biblioteca'; Acf 570 'Dota 2' 1049602 2000000000 1200000000; $agora = Get-Date; New-Item -ItemType Directory -Force "$st\logs" | Out-Null; [IO.File]::WriteAllText("$st\logs\content_log.txt", "[$($agora.AddSeconds(-40).ToString('yyyy-MM-dd HH:mm:ss'))] AppID 570 update started : download 1200000000/2000000000, store 0/0 `n[$($agora.AddSeconds(-20).ToString('yyyy-MM-dd HH:mm:ss'))] Current download rate: 40.000 Mbps`n"); Start-Sleep 6; Tela 'Downloads'; Foto '7-downloads'
   $n = (Linhas).Count; Acf 570 'Dota 2' 4 0 0; Exige (Espera 'pronto: Dota 2' $n 20) 'avisou que o download terminou'; Foto '8-pronto'
   Roda $exe '--fechar'; Remove-Item "$dados\steam.json"; $n = (Linhas).Count; Start-Process $exe
   Exige (Espera '0 na conta, 3 na lista' $n 60) 'sem conta conectada, mostra só os instalados'; Start-Sleep 5
@@ -194,6 +194,7 @@ try {
   & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo "/out:$g\cliente.exe" /r:System.Core.dll "$PSScriptRoot\..\docs\ponte\ClienteExemplo.cs"; Exige ($LASTEXITCODE -eq 0) 'o exemplo da ponte compila'
   $nv = 'C:\NuvemTeste\Covil Saves'; New-Item -ItemType Directory -Force $nv | Out-Null
   $sv = "$st\steamapps\common\Portal 2\portal2\SAVE"; New-Item -ItemType Directory -Force $sv | Out-Null; [IO.File]::WriteAllText("$sv\a.sav", 'um')
+  New-Item -ItemType Directory -Force "$st\userdata\1\config\librarycache" | Out-Null; [IO.File]::WriteAllText("$st\userdata\1\config\librarycache\620.json", '[["badge",{"version":1,"data":{}}],["achievements",{"version":2,"data":{"nAchieved":1,"nTotal":51,"vecHighlight":[{"strID":"A","strName":"Primeiros passos","strDescription":"Comece","bAchieved":true,"rtUnlocked":1700000000,"strImage":"","flAchieved":80.1}],"vecUnachieved":[]}}]]')
   $cj = Get-Content "$dados\config.json" -Raw | ConvertFrom-Json; if (-not $cj.ajustes) { $cj | Add-Member -Force NoteProperty ajustes ([pscustomobject]@{}) }; $cj.ajustes | Add-Member -Force NoteProperty pasta_saves $nv; [IO.File]::WriteAllText("$dados\config.json", ($cj | ConvertTo-Json -Depth 9 -Compress))
   function Real($parte) { node "$PSScriptRoot\real.cjs" $Fotos $parte; if ($LASTEXITCODE -ne 0) { throw "FALHOU: $parte" } }
   function JogaPortal { Set-ItemProperty 'HKCU:\Software\Valve\Steam' RunningAppID 620 -Type DWord; Start-Sleep 4; Set-ItemProperty 'HKCU:\Software\Valve\Steam' RunningAppID 0 -Type DWord }

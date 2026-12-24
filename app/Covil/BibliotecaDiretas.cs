@@ -105,7 +105,6 @@ sealed partial class Biblioteca
     {
         if (mudouPendente) AvisarMudou();
         if (++batidas % 12 == 0 && janela.Visible) _ = ConferirInstalados();
-        if (batidas % 240 == 0 && rodandoDireta == "" && rodando == 0) foreach (var d in diretas) if (d.TemConta && d.Conectada && !d.PrecisaEntrar && DateTime.Now - (d.Quando ?? default) > TimeSpan.FromHours(6)) _ = Sincronizar(d);
         if (batidas == 1 || batidas % 240 == 0) { _ = gratis.Conferir(); _ = precos.Conferir(); }
         string id = rodandoDireta != "" ? rodandoDireta : abrindoDireta; if (id == "" || olhando) return;
         string pasta = outros.GetValueOrDefault(id).Posse?.Pasta ?? ""; olhando = true;

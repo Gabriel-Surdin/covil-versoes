@@ -54,7 +54,11 @@ sealed partial class Biblioteca
             case "loja-lista": _ = precos.Listar(id, (string)m["ordem"] ?? "", (bool?)m["promo"] ?? false, (int?)m["n"] ?? 48); return true;
             case "loja-conferir": _ = precos.Conferir(true); return true;
             case "produto": _ = precos.Produto(id); return true;
+            case "ficha": if (int.TryParse(id, out int fa) && fa > 0) _ = Ficha(fa); return true;
+            case "analises": if (int.TryParse(id, out int aa) && aa > 0) { bool todas = (bool?)m["todas"] ?? false; string cur = (string)m["cursor"] ?? ""; _ = Task.Run(async () => { var r = await SteamFicha.Analises(aa, todas, cur); janela.NaTela(() => janela.Enviar(r)); }); } return true;
+            case "dlcs": if (int.TryParse(id, out int da) && da > 0) _ = Dlcs(da); return true;
             case "comprar": precos.Comprar(id, (string)m["loja"], (string)m["onde"] == "app"); return true;
+            case "atualizar-tudo": janela.NaTela(() => _ = AtualizarTudo(true)); return true;
             case "desejo": precos.Desejar(id, (bool?)m["quer"] ?? false, (int?)m["alvo"] ?? 0); return true;
             case "fonte-precos": Gratis.Abrir("https://isthereanydeal.com/"); return true;
             case "nuvem": janela.NaTela(() => EscolherNuvem(id)); return true;
@@ -81,13 +85,23 @@ sealed partial class Biblioteca
         return false;
     }
 
-    // ---- sobre o jogo ----
+    // ---- página do jogo ----
+    async Task Ficha(int app)
+    {
+        var f = await Task.Run(() => SteamFicha.Buscar(app)); if (SteamDetalhes.De(app) == null) await SteamDetalhes.Buscar(new[] { app }); var d = SteamDetalhes.De(app); var c = SteamConta.Donos.Contains(app) || jogos.ContainsKey(app) ? await Task.Run(() => SteamFicha.Conquistas(app)) : null; var pc = await Task.Run(SteamFicha.Pc);
+        janela.NaTela(() => janela.Enviar(new { tipo = "ficha", app, falhou = f == null, ficha = f, nota = d?.Nota ?? 0, votos = d?.Votos ?? 0, conquistas = c, pc }));
+    }
+    async Task Dlcs(int app)
+    {
+        var f = await Task.Run(() => SteamFicha.Buscar(app)); var ids = (f?["dlcs"] as JsonArray ?? new()).Select(x => (int)x).ToList(); await SteamDetalhes.Buscar(ids, TimeSpan.FromDays(1));
+        var itens = await Task.Run(() => precos.Dlcs(ids, SteamConta.Donos)); janela.NaTela(() => janela.Enviar(new { tipo = "dlcs", app, itens }));
+    }
     async Task Sobre(string id)
     {
         string nome = NomeDoJogo(id); int app = Numero(id);
         if (app == 0 && nome != "") { if (artes?.GetValueOrDefault(Chave(nome)) == null) await ProcurarArte(nome); app = artes?.GetValueOrDefault(Chave(nome))?.Id ?? 0; }
         string produto = app > 0 && precos.Achar(app) is { Length: > 0 } x ? x : precos.Achar(nome); if (app > 0) await SteamDetalhes.Buscar(new[] { app }); var d = SteamDetalhes.De(app);
-        janela.NaTela(() => janela.Enviar(new { tipo = "sobre", id, texto = d?.Texto ?? "", telas = d?.Telas ?? new(), nota = d?.Nota ?? 0, votos = d?.Votos ?? 0, produto }));
+        janela.NaTela(() => janela.Enviar(new { tipo = "sobre", id, texto = d?.Texto ?? "", telas = d?.Telas ?? new(), nota = d?.Nota ?? 0, votos = d?.Votos ?? 0, produto, app }));
     }
 
     // ---- ponte ----

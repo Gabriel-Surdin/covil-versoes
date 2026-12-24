@@ -39,26 +39,16 @@ sealed partial class Biblioteca
     {
         if (!comecou)
         {
-            comecou = true; relogio.Start(); _ = precos.Conferir(); _ = Task.Run(SteamCatalogo.EncolherAntigas); _ = Ler(); foreach (var d in diretas) if (d.Conectada && !(DateTime.Now - d.Quando < TimeSpan.FromHours(6))) _ = Sincronizar(d);
+            comecou = true; relogio.Start(); _ = precos.Conferir(); _ = Task.Run(SteamCatalogo.EncolherAntigas); _ = Ler();
         }
         else Mandar();
-        MandarNuvens(); precos.PaginaPronta();
+        MandarNuvens(); MandarAtualizando(); precos.PaginaPronta();
     }
-
-    // De 6 em 6 horas pergunta de novo à Steam o que a conta tem (compra e reembolso mudam a lista)
-    DateTime conferido;
-    void ConferirSePreciso()
-    {
-        var h = TimeSpan.FromHours(6);
-        if (!SteamConta.Conectada || rodando != 0 || DateTime.Now - SteamConta.Quando < h || DateTime.Now - conferido < h) return;
-        conferido = DateTime.Now; _ = Conferir();
-    }
-    async Task Conferir() { await SteamConta.Entrar(janela, false); await Ler(); }
 
     // ---- leitura ----
     async Task Ler()
     {
-        if (lendo) return; lendo = true;
+        if (lendo) { relendo = true; return; } lendo = true; // pediram no meio de uma leitura: lê de novo no fim, senão a novidade se perde
         try
         {
             var (inst, jog, ass) = await Task.Run(() => (Steam.Instalados(), Steam.Jogados(), Steam.Assinatura()));
@@ -76,11 +66,11 @@ sealed partial class Biblioteca
             _ = Completar(novos.Keys.OrderByDescending(i => novos[i].Inst != null).ThenByDescending(i => novos[i].Ultima).ToList());
         }
         catch (Exception e) { Dados.Log("biblioteca: " + e); }
-        finally { lendo = false; }
+        finally { lendo = false; if (relendo) { relendo = false; _ = Ler(); } }
     }
 
     // Busca nome e tipo do que ainda não tem ficha; enquanto isso a página conta quantos faltam
-    int trazendo;
+    int trazendo; bool relendo;
     async Task Completar(List<int> ids)
     {
         trazendo++; Mandar();
@@ -126,7 +116,7 @@ sealed partial class Biblioteca
             if (m.Quando == default) medidas[i.Id] = (i.Baixado, DateTime.Now, 0);
             else if (i.Baixado != m.Bytes) { vel = (long)Math.Max(0, (i.Baixado - m.Bytes) / Math.Max(1, seg)); medidas[i.Id] = (i.Baixado, DateTime.Now, vel); }
             if (doRegistro > 0) vel = doRegistro;
-            return new { id = "steam:" + i.Id, ativo = i.Ativo, baixado = i.Baixado, total = i.Total, velocidade = i.Ativo ? vel : 0, atualizacao = i.Tamanho > 0 && i.Pronto };
+            return new { id = "steam:" + i.Id, ativo = i.Ativo, baixado = i.Baixado, total = i.Total, velocidade = i.Ativo ? vel : 0, atualizacao = i.Tamanho > 0 && i.Pronto, estimado = i.Estimado };
         }).ToList();
         daSteam = itens.Cast<object>().ToList(); MandarDownloads();
     }
