@@ -84,7 +84,7 @@ function telaBiblioteca() {
   if (!Bib.jogos.length) return `<div class="pag passa ${Bib.chegou ? '' : 'espera'}"><div class="topo"><h1 class="t">Biblioteca</h1></div><div class="vazio">${ic('squares-four', 44)}<h2>${Bib.chegou ? 'Nenhum jogo ainda' : 'Procurando seus jogos…'}</h2>${Bib.chegou ? '<button class="bt p" data-ir="ajustes" data-parte="Lojas" style="margin-top:8px">Conectar uma loja</button>' : ''}</div></div>`;
   return `<div class="pag"><div class="topo"><h1 class="t">Biblioteca</h1><div class="fontes">${fs.map(([k, n]) => `<button class="fonte ${f.filtro === k && !f.colecao ? 'ativa' : ''}" data-filtro="${k}">${n} <small>${q(k)}</small></button>`).join('')}</div>${conferida()}<button class="bt" data-jogo="avulso-escolher" ${Bib.ocupado['avulso-escolher'] ? 'disabled' : ''}>${ic('plus', 16)}Adicionar jogo</button>${Bib.faltam ? `<span class="ap" role="status">Trazendo mais ${Bib.faltam}…</span>` : ''}</div>
     <div class="lin"><label class="campo" style="width:230px">${ic('magnifying-glass', 16)}<input id="filtro" value="${esc(f.texto)}" placeholder="Filtrar por nome" aria-label="Filtrar por nome" autocomplete="off" spellcheck="false"></label>
-      <button class="bt" data-menu="ordem">${ic('sort-ascending', 16)}${ORDENS[E.aj.ordem]}</button>${variasLojas() ? `<button class="bt" data-menu="loja">${ic('storefront', 16)}${esc(f.loja || 'Todas as lojas')}</button>` : ''}${L.colecoes.map((c) => `<button class="pil ${f.colecao === c.id ? 'ativa' : ''}" data-k="${esc(c.id)}" data-colecao="${esc(c.id)}">${esc(c.nome)}</button>`).join('')}<button class="bt q" data-k="nova" data-acao="nova-colecao" aria-label="Nova coleção" title="Nova coleção">${ic('plus', 16)}</button></div>
+      <button class="bt" data-menu="ordem">${ic('sort-ascending', 16)}${ORDENS[E.aj.ordem]}</button>${variasLojas() && f.filtro !== 'classicos' ? `<button class="bt" data-menu="loja">${ic('storefront', 16)}${esc(f.loja || 'Todas as lojas')}</button>` : ''}${L.colecoes.map((c) => `<button class="pil ${f.colecao === c.id ? 'ativa' : ''}" data-k="${esc(c.id)}" data-colecao="${esc(c.id)}">${esc(c.nome)}</button>`).join('')}<button class="bt q" data-k="nova" data-acao="nova-colecao" aria-label="Nova coleção" title="Nova coleção">${ic('plus', 16)}</button></div>
     ${chipsConsoles()}<div class="rola" id="grade">${grade()}</div></div>`;
 }
 function grade() {
@@ -121,7 +121,7 @@ function blocoSaves(j, V) {
 }
 function voltarSave(arquivo) {
   const j = Bib.por[Bib.jogo], V = Bib.saves[j.id], v = V.versoes.find((x) => x.arquivo === arquivo); if (!v) return;
-  certeira('Usar o save de ' + quandoSave(v).toLowerCase() + '?', 'O save atual é guardado antes, então dá para desfazer.', 'Usar este save', () => { const k = 'save-voltar' + j.id; Bib.ocupado[k] = setTimeout(() => solta(k), DEMORA['save-voltar'] * 1000); desenhar(); mandar('jogo', { acao: 'save-voltar', id: j.id, versao: arquivo }); });
+  certeira('Usar o save de ' + quandoSave(v).toLowerCase() + '?', (V.juntos ? 'Vale para todos os jogos de ' + j.consoleNome + ', porque eles dividem o mesmo cartão. ' : '') + 'O save atual é guardado antes, então dá para desfazer.', 'Usar este save', () => { const k = 'save-voltar' + j.id; Bib.ocupado[k] = setTimeout(() => solta(k), DEMORA['save-voltar'] * 1000); desenhar(); mandar('jogo', { acao: 'save-voltar', id: j.id, versao: arquivo }); });
 }
 function ajusteSaves() {
   const N = Bib.nuvens, usa = N.opcoes.find((o) => o.caminho === N.pasta), vai = (c) => Bib.ocupado['nuvem' + c];
