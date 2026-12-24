@@ -141,3 +141,11 @@ Toda versão nova PRECISA mandar `pronta`, senão ela mesma se desfaz.
 - `SavesClassicos.cs`: vale o arquivo mais novo de cada lado, antes e depois de jogar; o que seria trocado vai para `_versoes`. Só apaga versões que ele mesmo criou (`-covil`, `-antes`, acima de 60). RetroArch: save por jogo. Os outros: cartão do console inteiro.
 - Clássico não conta como "já é seu" na Loja, não junta com o jogo de PC de mesmo nome e não entra no gosto.
 - Versão de teste menor ou igual à publicada se atualiza no meio do teste: subir `versao.txt` antes de testar.
+
+## 0.11.0: Modo TV e painel
+- `interface/tv.js`: navegação por vizinhança (`mover`), controle pela Gamepad API só com a janela na frente, e o Modo TV (`zoom` pela variável `--tv`). `Janela.TelaDaTv` cobre a tela principal. `Covil.exe --tv` abre direto.
+- Botão Home: a página não recebe; `Controle.cs` lê do XInput (`xinput1_4` #100). Sem Home: Select e Start por 0,5 s. Controle que não é XInput só navega dentro do Covil.
+- `Painel.cs`: janela própria sempre na frente com `painel.html`. Jogo em tela cheia puxa a frente de volta na abertura: um relógio insiste até firmar e só depois passa a fechar quando perde a frente. Não aparece sobre tela cheia exclusiva.
+- Save rápido: tecla do emulador (RetroArch F2/F4, PCSX2 F1/F3), só com o jogo de volta na frente. Os dois pausam ao perder a frente. RetroArch precisa de `sort_savestates_enable = false` para guardar na pasta do console.
+- `ajustes.pasta_avulsos`: vazio = padrão (`Outros jogos` na pasta dos jogos, criada sozinha), `-` = desligada.
+- Teste: a mensagem `painel` (só com `dev.txt`) abre o painel sem controle.

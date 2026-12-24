@@ -60,7 +60,7 @@ function lerControles(t) {
 }
 const ouvirControles = () => { if (!Tv.laco) Tv.laco = requestAnimationFrame(lerControles); };
 addEventListener('gamepadconnected', ouvirControles); addEventListener('focus', ouvirControles);
-document.addEventListener('mousemove', (e) => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 2) $('#app').classList.remove('controle'); });
+document.addEventListener('mousemove', (e) => { if (Date.now() - (Tv.desde || 0) > 1500 && Math.abs(e.movementX) + Math.abs(e.movementY) > 2) $('#app').classList.remove('controle'); });
 document.addEventListener('mousedown', (e) => { if (e.target.closest('#tvdicas')) e.preventDefault(); }); // clicar na dica não tira o jogo escolhido
 const SETAS = { ArrowUp: 'cima', ArrowDown: 'baixo', ArrowLeft: 'esquerda', ArrowRight: 'direita' };
 document.addEventListener('keydown', (e) => {
@@ -73,7 +73,7 @@ document.addEventListener('keydown', (e) => {
 // ---------- Modo TV ----------
 function modoTv(liga) {
   if (Tv.ligado === liga) return; guardarLugar(); Tv.ligado = liga; E.volta = []; clearInterval(Tv.relogio); fecharCima();
-  if (liga) { E.tela = 'inicio'; Tv.relogio = setInterval(topoTv, 15000); usarControle(); } else $('#app').classList.remove('controle');
+  if (liga) { Tv.desde = Date.now(); if (Bib.f.texto || Bib.f.colecao || Bib.f.loja) Object.assign(Bib.f, { texto: '', colecao: '', loja: '' }); /* lá não aparece o que estava buscando */ E.tela = 'inicio'; Tv.relogio = setInterval(topoTv, 15000); usarControle(); } else $('#app').classList.remove('controle');
   if (E.tela === 'ajustes' && liga) E.tela = 'inicio'; mandar('tv', { ativo: liga }); ultima = ''; tamanhoTv(); desenhar(); if (liga) focarPrimeiro();
 }
 const tamanhoTv = () => $('#app').style.setProperty('--tv', Tv.ligado ? Math.max(1, Math.min(innerHeight / 800, innerWidth / 1300)).toFixed(3) : 1);

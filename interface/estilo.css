@@ -294,4 +294,5 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; user-s
 .cv.tv #abas, .cv.tv #jan, .cv.tv #puxa { display: none; } .cv.tv .moldura { zoom: var(--tv); padding: 74px 34px 56px; } .cv.tv #cima, .cv.tv #aviso { zoom: var(--tv); }
 .cv.tv .bt.solto { display: none; } .cv.tv .fontes { align-self: flex-start; } .cv.tv .rola { padding: 6px; margin: -6px; } .cv .item { border-radius: 14px; } .cv.tv .tv-inicio h1 { max-width: 17ch; }
 .tv-inicio { justify-content: flex-end; gap: 24px; } .cv.tv .tv-inicio .fileira { height: 256px; gap: 16px; padding: 6px; margin: 0 -6px; } .cv.tv .tv-inicio .capa { width: 124px; height: 186px; border-radius: 16px; } .cv.tv .tv-inicio .capa.on { width: 162px; height: 243px; }
-.cv.controle .trilho :focus { outline-offset: -3px; }
+.cv.controle .trilho > :focus { outline: none; position: relative; } .cv.controle .trilho > :focus::after { content: ''; position: absolute; inset: 0; z-index: 3; border: 3px solid var(--texto); border-radius: inherit; pointer-events: none; }
+.cv.controle .item:focus { outline-offset: 5px; }
