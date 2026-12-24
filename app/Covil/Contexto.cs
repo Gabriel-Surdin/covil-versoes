@@ -75,10 +75,11 @@ sealed class Contexto : ApplicationContext
     public void AbrirMenu() { var t = Screen.PrimaryScreen.WorkingArea; menu.Show(new Point(t.Right - 300, t.Bottom - 20), ToolStripDropDownDirection.AboveRight); }
 
     // ---- botão direito no ícone da barra de tarefas: a mesma lista, escrita de novo quando algo muda ----
-    readonly System.Windows.Forms.Timer barra = new() { Interval = 1200 };
+    readonly System.Windows.Forms.Timer barra = new() { Interval = 1200 }; int semJogos;
     void EscreverBarra(bool aberto = true)
     {
-        var (jogando, recentes, gratis, baixando) = janela.Biblioteca.ParaMenu(); BarraDeTarefas.Linha J(string nome, string acao, Biblioteca.NoMenu j) => new(nome, $"--{acao} \"{j.Id}\"", BarraDeTarefas.IconeDaCapa(j.Id, j.Capa));
+        var (jogando, recentes, gratis, baixando) = janela.Biblioteca.ParaMenu(); if (aberto && jogando == null && recentes.Count == 0 && ++semJogos < 8) { barra.Start(); return; } // acabou de abrir: a biblioteca ainda está chegando
+        BarraDeTarefas.Linha J(string nome, string acao, Biblioteca.NoMenu j) => new(nome, $"--{acao} \"{j.Id}\"", BarraDeTarefas.IconeDaCapa(j.Id, j.Capa));
         BarraDeTarefas.Linha T(string nome, string pedido, string icone) => new(nome, pedido, BarraDeTarefas.Icone(icone)); if (!aberto) jogando = null;
         var t = new List<BarraDeTarefas.Linha> { T("Início", "--ir inicio", "house"), T("Biblioteca", "--ir biblioteca", "squares-four"), T("Loja", "--ir loja", "storefront"), T(gratis > 0 ? $"Grátis ({gratis})" : "Grátis", "--ir gratis", "gift"), T(baixando != "" ? $"Downloads ({baixando})" : "Downloads", "--ir downloads", "download-simple"), new("", ""), T("Modo TV", "--ir tv", "television-simple"), T("Ajustes", "--ir ajustes", "gear-six") };
         if (aberto) t.AddRange(new[] { new BarraDeTarefas.Linha("", ""), T("Reiniciar o Covil", "--reiniciar", "arrows-clockwise"), T("Sair do Covil", "--sair", "power") });
