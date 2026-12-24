@@ -38,7 +38,7 @@ sealed partial class Biblioteca
             case "covil": janela.Painel.Fechar(false); janela.Mostrar(); break;
             case "fechar-jogo": janela.Painel.Fechar(true); Pedido(new JsonObject { ["acao"] = "parar", ["id"] = id }); break;
             case "guardar":
-                { string n = NomeDoJogo(id), p = PastaDoJogo(id), t; try { bool novo = await Task.Run(() => Classico(id) ? classicos.Guardar(id) : Saves.Fazer(id, n, p)); t = novo ? "Save guardado" : "O save já está guardado"; } catch (Exception e) { Dados.Log("painel (guardar): " + e.Message); t = "Não consegui guardar o save"; } janela.Painel.Mandar(new { tipo = "disse", texto = t }); }
+                { string n = NomeDoJogo(id), p = PastaDoJogo(id), t; try { bool novo = await Task.Run(async () => Classico(id) ? classicos.Guardar(id) : await Saves.Fazer(id, n, p)); t = novo ? "Save guardado" : "O save já está guardado"; } catch (Exception e) { Dados.Log("painel (guardar): " + e.Message); t = "Não consegui guardar o save"; } janela.Painel.Mandar(new { tipo = "disse", texto = t }); }
                 break;
             case "rapido":
                 bool salva = (bool?)m["salvar"] == true; string emu = Rapido(id); janela.Painel.Fechar(true); await Task.Delay(450); // o emulador volta do pause
