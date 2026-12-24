@@ -3,7 +3,7 @@
 const pw = require('playwright-core'), path = require('path'); const [, , fotos, parte] = process.argv;
 (async () => {
   let nav; for (let i = 0; i < 20 && !nav; i++) try { nav = await pw.chromium.connectOverCDP('http://127.0.0.1:9333'); } catch { await new Promise((r) => setTimeout(r, 1000)); }
-  let p; for (let i = 0; i < 40 && !p; i++) { p = nav.contexts().flatMap((c) => c.pages()).find((x) => x.url().startsWith('https://covil.app/')); if (!p) await new Promise((r) => setTimeout(r, 500)); }
+  let p; for (let i = 0; i < 40 && !p; i++) { p = nav.contexts().flatMap((c) => c.pages()).find((x) => x.url().startsWith(process.argv[3] === 'no-painel' ? 'https://covil.app/painel' : 'https://covil.app/index')); if (!p) await new Promise((r) => setTimeout(r, 500)); }
   p.setDefaultTimeout(20000); const ok = (c, t) => { if (!c) throw new Error('FALHOU: ' + t); console.log('[teste] ok: ' + t); }, foto = async (n) => { await p.waitForTimeout(900); await p.screenshot({ path: path.join(fotos, n + '.png') }); };
   const jogo = async (n) => { await p.click('#abas [aria-label=Biblioteca]'); await p.click('[data-filtro=todos]'); await p.fill('#filtro', n); await p.click('.item >> nth=0'); await p.waitForSelector('.heroi'); };
   if (parte === 'clica') { await p.click(process.argv[4]); process.exit(0); }
@@ -25,6 +25,12 @@ const pw = require('playwright-core'), path = require('path'); const [, , fotos,
     await jogo('Portal'); await p.waitForSelector('.abinhas [data-ficha=novidades]'); await p.click('.abinhas [data-ficha=novidades]'); await p.waitForSelector('[data-noticia]'); ok(await p.locator('[data-noticia]').count() > 0 && !/\[\/?(b|h\d|p|list|img|url)[\]=]/i.test(await p.textContent('#pag')), 'as novidades do jogo vêm limpas'); await foto('36-novidades');
     await p.click('#abas [aria-label=Biblioteca]'); await p.fill('#filtro', ''); await p.click('[data-menu=ordem]'); await p.click('.menu >> text=Espaço em disco'); await p.waitForFunction(() => /[MGk]B/i.test(document.querySelector('.item small').textContent)); await foto('36b-espaco'); ok(await p.locator('.lojinhas svg').count() > 2, 'as capas têm o símbolo da loja');
     await p.click('#abas [aria-label="Início"]'); await foto('36c-inicio');
+  } else if (parte === 'tv') {
+    await p.click('[aria-label="Modo TV"]'); await p.waitForSelector('.tv-inicio'); await p.waitForTimeout(1200); const [l, a, sl, sa] = await p.evaluate(() => [innerWidth, innerHeight, screen.width, screen.height]); ok(l === sl && a === sa, `o Modo TV cobre a tela inteira (${l}x${a})`); await foto('41-tv');
+    await p.keyboard.press('PageDown'); await p.waitForSelector('.grade'); await p.keyboard.press('ArrowDown'); await foto('41b-tv-biblioteca'); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.keyboard.press('Enter'); await p.waitForSelector('#abas .aba'); await p.waitForTimeout(1200); ok(await p.evaluate(() => innerHeight < screen.height), 'e ao sair a janela volta como era'); await foto('41c-saiu-tv');
+  } else if (parte === 'abre-painel') { await p.evaluate(() => window.chrome.webview.postMessage({ tipo: 'painel' }));
+  } else if (parte === 'no-painel') {
+    await p.waitForSelector('.op'); if (process.argv[4]) await p.click(`[data-acao=${process.argv[4]}]`); ok(true, 'painel: ' + (process.argv[4] || 'aberto')); process.exit(0);
   } else if (parte === 'classicos') {
     await p.click('#abas [aria-label=Biblioteca]'); await p.fill('#filtro', ''); await p.click('[data-filtro=classicos]'); await p.waitForSelector('.item .capa img.ok'); await foto('38a-classicos'); ok(await p.locator('.item').count() === 2, 'os clássicos têm filtro próprio');
     await p.click('.item >> text=Shadow'); await p.waitForSelector('text=Falta a BIOS'); await foto('38b-sem-bios'); ok(true, 'avisa que falta a BIOS'); await p.click('#abas [aria-label=Ajustes]'); await p.click('.sec >> text=Clássicos'); await p.waitForSelector('text=falta a BIOS'); await foto('38c-ajustes');

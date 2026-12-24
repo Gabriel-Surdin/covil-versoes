@@ -14,16 +14,16 @@ static class Sinal
     static readonly List<(EventWaitHandle, RegisteredWaitHandle)> ouvindo = new();
 
     // O Covil aberto espera os sinais. (Eram mensagens de janela em difusão, que não chegavam à janela escondida.)
-    public static void Ouvir(Action mostrar, Action fechar)
+    public static void Ouvir(Action mostrar, Action fechar, Action tv)
     {
         void Um(string nome, Action a) { var e = Evento(nome); ouvindo.Add((e, ThreadPool.RegisterWaitForSingleObject(e, (_, _) => a(), null, Timeout.Infinite, false))); }
-        Um("Mostrar", mostrar); Um("Fechar", fechar);
+        Um("Mostrar", mostrar); Um("Fechar", fechar); Um("Tv", tv);
     }
 
-    public static void PedirParaMostrar()
+    public static void PedirParaMostrar(bool tv = false)
     {
         AllowSetForegroundWindow(-1); // deixa o Covil aberto vir para a frente
-        using var e = Evento("Mostrar"); e.Set();
+        using var e = Evento(tv ? "Tv" : "Mostrar"); e.Set();
     }
 
     // Pede para o Covil aberto fechar direitinho; se não fechar em 5 s, força.

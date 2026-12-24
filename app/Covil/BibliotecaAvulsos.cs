@@ -30,16 +30,17 @@ sealed partial class Biblioteca
             case "avulso-pasta":
                 janela.NaTela(() =>
                 {
-                    using var d = new FolderBrowserDialog { Description = "Pasta dos jogos avulsos", UseDescriptionForTitle = true, SelectedPath = Ajustes.PastaAvulsos };
+                    using var d = new FolderBrowserDialog { Description = "Pasta dos jogos de fora das lojas", UseDescriptionForTitle = true, SelectedPath = Ajustes.PastaAvulsos };
                     if (d.ShowDialog(janela) == DialogResult.OK) { if (Path.GetPathRoot(d.SelectedPath) == d.SelectedPath) Avisar("Escolha uma pasta, não o disco inteiro"); else { Ajustes.PastaAvulsos = d.SelectedPath; MandarAvulsos(); _ = Ler(); } }
                     Fim("avulso-pasta");
                 });
                 return true;
-            case "avulso-pasta-tirar": Ajustes.PastaAvulsos = ""; MandarAvulsos(); return true;
+            case "avulso-pasta-padrao": Ajustes.PastaAvulsos = ""; MandarAvulsos(); _ = Ler(); return true;
+            case "avulso-pasta-abrir": try { Directory.CreateDirectory(Ajustes.PastaAvulsos); } catch { } Abrir(Ajustes.PastaAvulsos); return true;
         }
         return false;
     }
-    void MandarAvulsos() => janela.Enviar(new { tipo = "avulsos", pasta = Ajustes.PastaAvulsos });
+    void MandarAvulsos() => janela.Enviar(new { tipo = "avulsos", pasta = Ajustes.PastaAvulsos, padrao = Ajustes.PastaAvulsos == Ajustes.PadraoAvulsos });
 
     // ---- espaço em disco ----
     sealed class Medida { public long Bytes { get; set; } public DateTime Quando { get; set; } }

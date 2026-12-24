@@ -10,15 +10,15 @@ const ic = (nome, t = 18) => `<svg width="${t}" height="${t}" viewBox="0 0 256 2
 const E = {
   tela: 'inicio', volta: [], parte: 'Aparência', busca: null, sel: 0, max: true,
   versao: '', atu: { estado: 'nunca' },
-  aj: { visual: 'jogo', cor: '#FFFFFF', fechar: 'guardar', atualizar: true, iniciar: false, jogos: true, gratis: true, resgatar: 'perguntar', precos: true, saves: true, ordem: 'recentes' }
+  aj: { visual: 'jogo', cor: '#FFFFFF', fechar: 'guardar', atualizar: true, iniciar: false, jogos: true, gratis: true, resgatar: 'perguntar', precos: true, saves: true, home: true, barraDeJogos: false, ordem: 'recentes' }
 };
 
-const TODOS_MENUS = [['inicio', 'Início', 'house'], ['busca', 'Busca', 'magnifying-glass'], ['biblioteca', 'Biblioteca', 'squares-four'], ['loja', 'Loja', 'storefront'], ['gratis', 'Grátis', 'gift'], ['downloads', 'Downloads', 'download-simple'], null, ['ajustes', 'Ajustes', 'gear-six']];
+const TODOS_MENUS = [['inicio', 'Início', 'house'], ['busca', 'Busca', 'magnifying-glass'], ['biblioteca', 'Biblioteca', 'squares-four'], ['loja', 'Loja', 'storefront'], ['gratis', 'Grátis', 'gift'], ['downloads', 'Downloads', 'download-simple'], null, ['tv', 'Modo TV', 'television-simple'], ['ajustes', 'Ajustes', 'gear-six']];
 const menus = () => TODOS_MENUS.filter((m) => !m || m[0] !== 'loja' || Bib.loja.tem); // sem preços ainda, a Loja não aparece
 const VISUAIS = [['jogo', 'Cor do jogo'], ['vidro', 'Vidro'], ['clara', 'Clara'], ['preta', 'Preta']];
 const CORES = [['#FFFFFF', 'Branco'], ['#FFE3AE', 'Areia'], ['#8FD3FF', 'Azul'], ['#A9F0C2', 'Verde'], ['#FFB3C7', 'Rosa'], ['#D9C2FF', 'Lilás']];
 const FECHAR = [['guardar', 'Guardar perto do relógio'], ['sair', 'Fechar de vez']];
-const PARTES = [['Aparência', 'palette'], ['Lojas', 'storefront'], ['Saves', 'cloud'], ['Clássicos', 'game-controller'], ['Sistema', 'gear-six']];
+const PARTES = [['Aparência', 'palette'], ['Lojas', 'storefront'], ['Saves', 'cloud'], ['Outros jogos', 'folder'], ['Clássicos', 'game-controller'], ['Modo TV', 'television-simple'], ['Sistema', 'gear-six']];
 
 // ---------- pedaços ----------
 const segs = (chave, ops) => `<span class="segs">${ops.map(([v, n]) => `<button class="${E.aj[chave] === v ? 'ativa' : ''}" aria-pressed="${E.aj[chave] === v}" data-aj="${chave}" data-v="${v}">${n}</button>`).join('')}</span>`;
@@ -27,8 +27,8 @@ const chave = (k, nome, sub) => `<button class="linha" role="switch" aria-checke
 
 // ---------- telas ----------
 const TELAS = {
-  inicio: () => telaInicio(),
-  biblioteca: () => telaBiblioteca(),
+  inicio: () => Tv.ligado ? inicioTv() : telaInicio(),
+  biblioteca: () => Tv.ligado && Bib.jogos.length ? bibliotecaTv() : telaBiblioteca(),
   jogo: () => telaJogo(),
   loja: () => telaLoja(),
   produto: () => telaProduto(),
@@ -41,7 +41,9 @@ const TELAS = {
 const AJUSTES = {
   'Lojas': () => ajusteLojas(),
   'Saves': () => ajusteSaves(),
+  'Outros jogos': () => ajusteAvulsos(),
   'Clássicos': () => ajusteClassicos(),
+  'Modo TV': () => ajusteTv(),
   'Aparência': () => `<div class="card">${linha('Visual', '', segs('visual', VISUAIS))}
     ${linha('Cor de destaque', '', `<span class="lin g12">${CORES.map(([c, n]) => `<button class="bola ${E.aj.cor.toUpperCase() === c ? 'on' : ''}" aria-label="${n}" aria-pressed="${E.aj.cor.toUpperCase() === c}" style="background:${c}" data-aj="cor" data-v="${c}"></button>`).join('')}</span>`)}</div>`,
   'Sistema': () => { const ocupado = ['conferindo', 'baixando'].includes(E.atu.estado), pronta = E.atu.estado === 'pronta'; return `<div class="card">${chave('iniciar', 'Abrir com o Windows', '')}
@@ -75,7 +77,7 @@ const lugar = {}, onde = () => E.tela + (E.tela === 'ajustes' ? E.parte : E.tela
 let ultima = '', ultimoHtml = '';
 function desenhar() {
   const [cor, txt] = destaque(E.aj.cor, E.aj.visual), r = $('#app'), aqui2 = onde(), pag = $('#pag');
-  r.className = 'cv app ' + E.aj.visual + (E.max ? ' max' : '');
+  r.className = 'cv app ' + E.aj.visual + (E.max ? ' max' : '') + (Tv.ligado ? ' tv' : '') + (r.classList.contains('controle') ? ' controle' : '');
   r.style.setProperty('--cor', cor); r.style.setProperty('--cor-txt', txt);
   pintarFundo();
   trocar($('#abas'), menus().map((m) => !m ? '<span class="vao"></span>' : `<button class="aba ${aqui(m[0]) ? 'ativa' : ''}" data-ir="${m[0]}" data-dica="${m[1]}${m[0] === 'busca' ? ', Ctrl K' : ''}" aria-label="${m[1]}" ${aqui(m[0]) ? 'aria-current="page"' : ''}>${ic(m[2] + (aqui(m[0]) ? '!' : ''))}${(m[0] === 'downloads' && descendo().length) || (m[0] === 'ajustes' && E.atu.estado === 'pronta') ? '<span class="pt"></span>' : ''}</button>`).join(''));
@@ -87,6 +89,7 @@ function desenhar() {
     for (const t of document.querySelectorAll('#pag .trilho')) t.scrollLeft = lugar['>' + t.dataset.fila] || 0;
     if (!mesma && !$('#cima').firstChild) r.focus({ preventScroll: true });
   }
+  topoTv(); if (r.classList.contains('controle') && [r, document.body].includes(document.activeElement) && !$('#cima').firstChild) focarPrimeiro();
   ultimoHtml = html; if (E.tela === 'loja') setasDosTrilhos(); ligarVideo();
   if (E.busca !== null) listar();
   trocar($('#jan'), `<button aria-label="Minimizar" data-jan="minimizar">${ic('minus', 14)}</button><button aria-label="${E.max ? 'Restaurar tamanho' : 'Maximizar'}" data-jan="tamanho">${ic(E.max ? 'cards' : 'square', 13)}</button><button aria-label="Fechar" data-jan="fechar">${ic('x', 14)}</button>`);
@@ -94,7 +97,7 @@ function desenhar() {
 const guardarLugar = () => { const l = $('.rola'); if (l) lugar[ultima] = l.scrollTop; for (const t of document.querySelectorAll('#pag .trilho')) lugar['>' + t.dataset.fila] = t.scrollLeft; };
 
 function ir(tela, parte, jogo) {
-  if (tela === 'busca') return abrirBusca();
+  if (tela === 'busca') return abrirBusca(); if (tela === 'tv') return modoTv(true);
   if (!TELAS[tela]) return;
   if (Bib.lojaNova && !['loja', 'produto'].includes(E.tela)) { Bib.loja = Bib.lojaNova; Bib.lojaNova = null; }
   guardarLugar(); pararVideo(); const novo = tela !== E.tela || (jogo && jogo !== (tela === 'produto' ? Bib.produto.id : Bib.jogo));
@@ -126,7 +129,7 @@ function mudar(k, v) { E.aj[k] = v; mandar('ajuste', { chave: k, valor: v }); de
 // ---------- busca ----------
 function achados() {
   const q = simples(E.busca), t = menus().filter((m) => m && m[0] !== 'busca').map(([id, n, i]) => ({ n, s: 'Abrir', i, f: () => ir(id) }));
-  const a = [['Visual', 'Aparência'], ['Cor de destaque', 'Aparência'], ['Abrir com o Windows', 'Sistema'], ['Ao fechar a janela', 'Sistema'], ['Atualizar sozinho', 'Sistema'], ['Procurar atualização', 'Sistema'], ['Seus dados', 'Sistema'], ['Conectar uma loja', 'Lojas'], ['Atualizar os jogos sozinho', 'Lojas'], ['Avisar jogo grátis', 'Lojas'], ['Avisar bom preço', 'Lojas'], ['Saves na nuvem', 'Saves'], ['Pasta de jogos avulsos', 'Lojas'], ['Pasta dos clássicos', 'Clássicos']].map(([n, p]) => ({ n, s: 'Em Ajustes, ' + p, i: 'gear-six', f: () => ir('ajustes', p) }));
+  const a = [['Visual', 'Aparência'], ['Cor de destaque', 'Aparência'], ['Abrir com o Windows', 'Sistema'], ['Ao fechar a janela', 'Sistema'], ['Atualizar sozinho', 'Sistema'], ['Procurar atualização', 'Sistema'], ['Seus dados', 'Sistema'], ['Conectar uma loja', 'Lojas'], ['Atualizar os jogos sozinho', 'Lojas'], ['Avisar jogo grátis', 'Lojas'], ['Avisar bom preço', 'Lojas'], ['Saves na nuvem', 'Saves'], ['Pasta dos jogos de fora das lojas', 'Outros jogos'], ['Botão Home do controle', 'Modo TV'], ['Pasta dos clássicos', 'Clássicos']].map(([n, p]) => ({ n, s: 'Em Ajustes, ' + p, i: 'gear-six', f: () => ir('ajustes', p) }));
   const g = (q ? filtrar(Bib.jogos, { filtro: 'todos', texto: q, ordem: 'recentes', colecao: '' }, Bib.listas) : recentes().slice(0, 4)).slice(0, 6).map((j) => ({ n: j.nome, s: j.instalado ? situacao(j) : 'Não instalado', capa: j.capa, i: 'game-controller', f: () => { fecharBusca(); abrirJogo(j.id); } }));
   return [...g, ...(q ? [...t, ...a].filter((x) => simples(x.n).includes(q)) : g.length ? [] : t)].slice(0, 7);
 }
@@ -157,7 +160,7 @@ function fecharCima() { if (!$('#cima').firstChild) return; E.busca = null; $('#
 function menu(x, y, titulo, itens) {
   fecharCima(); deOnde = document.activeElement;
   $('#cima').innerHTML = `<button class="fecha" style="z-index:49" tabindex="-1" aria-label="Fechar menu" data-acao="fechar-cima"></button><div class="menu ${itens.length > 14 ? 'dupla' : ''}" role="menu"><span class="ap corta" style="padding:6px 10px 4px;font-weight:600;max-width:260px">${esc(titulo)}</span>${itens.map(([i, n], k) => `<button class="mi" role="menuitem" data-item="${k}">${ic(i, 16)}${esc(n)}</button>`).join('')}</div>`;
-  const m = $('.menu'), W = innerWidth, H = innerHeight; // offset*: a animação de entrada não muda a medida
+  const m = $('.menu'), z = Tv.ligado ? +$('#app').style.getPropertyValue('--tv') || 1 : 1, W = innerWidth / z, H = innerHeight / z; x /= z; y /= z; // offset*: a animação de entrada não muda a medida
   m.style.left = Math.max(8, Math.min(x, W - m.offsetWidth - 10)) + 'px'; m.style.top = Math.max(8, Math.min(y, H - m.offsetHeight - 10)) + 'px';
   m.querySelectorAll('[data-item]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); fecharCima(); itens[+b.dataset.item][2](); }; });
   m.querySelector('[data-item]').focus();
@@ -186,7 +189,9 @@ const ACOES = {
   'fonte-precos': () => mandar('jogo', { acao: 'fonte-precos' }),
   'outras-sugestoes': () => { Bib.trocando = true; desenhar(); mandar('jogo', { acao: 'loja-girar' }); setTimeout(() => { if (Bib.trocando) { Bib.trocando = false; desenhar(); } }, 8000); },
   'de-novo-novidades': () => { pedirNovidades(appDaTela()); desenhar(); },
-  'avulso-sem-pasta': () => { Av.pasta = ''; mandar('jogo', { acao: 'avulso-pasta-tirar' }); desenhar(); },
+  'avulso-padrao': () => mandar('jogo', { acao: 'avulso-pasta-padrao' }),
+  'modo-tv': () => modoTv(true),
+  'barra-de-jogos': () => mandar('barra-de-jogos'),
   'abrir-bios': (d) => mandar('jogo', { acao: 'classico-bios', id: d.id }),
   'classicos-sair': () => { Cl.pasta = ''; Cl.consoles = []; mandar('jogo', { acao: 'classicos-sem-pasta' }); desenhar(); },
   tocar: () => { Fi.tocando = true; desenhar(); },
@@ -232,6 +237,7 @@ document.addEventListener('click', (e) => {
   else if (d.tira) tirarDesejo(d.tira);
   else if (d.tela) verTelas(+d.tela);
   else if (d.volta) voltarSave(d.volta);
+  else if (d.tvjoga) jogarTv(d.tvjoga);
   else if (d.abre) abrirJogo(d.abre);
   else if (d.filtro) filtro({ filtro: d.filtro, colecao: '', console: '' });
   else if (d.colecao) { const liga = E.tela !== 'biblioteca' || Bib.f.colecao !== d.colecao; const f = { filtro: 'todos', texto: '', colecao: liga ? d.colecao : '' }; if (E.tela === 'biblioteca') filtro(f); else { ir('biblioteca'); filtro(f); } }
@@ -270,7 +276,7 @@ document.addEventListener('scroll', (e) => { const r = e.target; if (r.classList
 let focoT, rolaT;
 function focar(id) { if (E.tela !== 'inicio' || Bib.foco === id) return; Bib.foco = id; pedir('arte', id); desenhar(); }
 document.addEventListener('mouseover', (e) => { const b = e.target.closest('[data-foco]'); clearTimeout(focoT); if (b) focoT = setTimeout(() => focar(b.dataset.foco), 170); });
-document.addEventListener('focusin', (e) => { if (e.target.dataset && e.target.dataset.foco && e.target.matches(':focus-visible')) focar(e.target.dataset.foco); });
+document.addEventListener('focusin', (e) => { if (e.target.dataset && e.target.dataset.foco && (e.target.matches(':focus-visible') || $('#app').classList.contains('controle'))) focar(e.target.dataset.foco); });
 document.addEventListener('dragstart', (e) => e.preventDefault());
 // O topo da janela funciona como a faixa de título: segurar e puxar move (mesmo maximizada), dois cliques aumentam ou diminuem
 let pegou = null;
@@ -283,7 +289,7 @@ $('#puxa').addEventListener('mousedown', (e) => { if (e.button === 0) mandar('ja
 
 // ---------- mensagens do app ----------
 const RECEBE = {
-  ...RECEBE_BIB,
+  ...RECEBE_BIB, ...RECEBE_TV,
   app: (m) => { E.versao = m.versao; if (m.voltou) aviso('A versão ' + m.voltou + ' não abriu direito. O Covil voltou para a ' + m.versao + '.'); desenhar(); },
   ajustes: (m) => { const { tipo, ...a } = m; Object.assign(E.aj, a); desenhar(); },
   atualizacao: (m) => { const antes = E.atu.estado; E.atu = m; desenhar(); if (m.estado === 'pronta' && antes !== 'pronta' && E.parte + E.tela !== 'Sistemaajustes') aviso('A versão ' + m.versao + ' está pronta', 'Instalar agora', ACOES.instalar); },

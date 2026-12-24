@@ -24,9 +24,10 @@ sealed partial class Biblioteca
     string NomeDoJogo(string id) => id.StartsWith("steam:") ? Nome(Numero(id)) : outros.TryGetValue(id, out var o) ? o.Item.Nome : "";
 
     // ---- abriu e fechou ----
-    void Abriu(string id) => ponte?.Avisar("jogo-abriu", new { id, nome = NomeDoJogo(id) });
+    void Abriu(string id) { jogandoDesde = DateTime.Now; ConferirControle(); ponte?.Avisar("jogo-abriu", new { id, nome = NomeDoJogo(id) }); }
     async void Fechou(string id)
     {
+        ConferirControle(); janela.Painel.Fechar(false); if (janela.Tv) janela.Mostrar(); // no sofá, o fim do jogo volta ao Covil
         string nome = NomeDoJogo(id), pasta = PastaDoJogo(id); ponte?.Avisar("jogo-fechou", new { id, nome }); if (Classico(id)) { await FechouClassico(id); return; }
         if (nome == "" || Saves.Pasta == "" || !Ajustes.SavesAuto) return;
         await Task.Delay(4000); // o jogo termina de gravar

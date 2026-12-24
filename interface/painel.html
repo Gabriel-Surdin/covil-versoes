@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Menu do jogo</title>
+<link rel="stylesheet" href="estilo.css">
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0E0E10; user-select: none; }
+#p { min-height: 0; height: 100vh; padding: 28px 26px 20px; display: flex; flex-direction: column; gap: 16px; background: #0E0E10; --card: rgba(255,255,255,.1); --card2: rgba(255,255,255,.17); --fraco: rgba(255,255,255,.72); --trilho: rgba(255,255,255,.27); }
+#p .capa { width: 104px; aspect-ratio: 2 / 3; border-radius: 14px; background: #1c1c20; } #p h1 { font-size: 28px; letter-spacing: -.4px; line-height: 1.08; }
+#ops { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px; margin: 0 -4px; }
+#p .op { flex: none; min-height: 58px; padding: 0 20px; border-radius: 18px; display: flex; align-items: center; gap: 14px; font-size: 16px; font-weight: 600; background: var(--card); } #p .op.p { background: #fff; color: #000; }
+#p .op:hover { background: var(--card2); } #p .op.p:hover { background: #fff; } #p .op:focus, #p .op:focus-visible { outline: 3px solid #8FD3FF; outline-offset: 1px; } #p .op.certeza { background: #C4412F; }
+#p .par { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } #p .ap { min-height: 20px; }
+#dicas { display: flex; gap: 20px; font-size: 14px; font-weight: 600; color: var(--fraco); } #dicas span { display: flex; align-items: center; gap: 8px; }
+</style>
+</head>
+<body>
+<div class="cv app preta" id="p"><div id="alto" class="lin" style="gap:18px;flex-wrap:nowrap;align-items:flex-end"></div><div id="ops"></div><span class="ap" id="disse" role="status"></span><div id="dicas"><span><i class="tec">A</i>Escolher</span><span><i class="tec">B</i>Voltar ao jogo</span></div></div>
+<script src="icones.js"></script>
+<script src="comum.js"></script>
+<script>
+'use strict';
+// O painel por cima do jogo. Recebe {tipo:'jogo'|'save'|'tecla'|'disse'} e manda o pedido (ver BibliotecaPainel.cs).
+const web = window.chrome && chrome.webview, mandar = (tipo, x) => web && web.postMessage({ tipo, ...x }), $ = (s) => document.querySelector(s);
+const ic = (n) => `<svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="${ICONES[n]}"/></svg>`;
+const tempo = (m) => m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '');
+let J = {}, certeza = 0;
+function desenhar() {
+  $('#alto').innerHTML = `${J.capa ? `<span class="capa"><img src="${esc(J.capa)}" alt=""></span>` : ''}<div class="col" style="gap:8px;min-width:0"><h1>${esc(J.nome)}</h1><span class="fr">${J.minutos ? 'Jogando há ' + tempo(J.minutos) : 'Jogando agora'}</span></div>`;
+  const op = (acao, i, t, c = '') => `<button class="op ${c}" data-acao="${acao}">${ic(i)}<span>${t}</span></button>`;
+  $('#ops').innerHTML = op('continuar', 'play!', 'Continuar', 'p') + (J.rapido ? `<div class="par">${op('salvar', 'floppy-disk', 'Save rápido')}${op('carregar', 'clock-counter-clockwise', 'Voltar a ele')}</div>` : '') + (J.temSave ? op('guardar', 'cloud-arrow-up', 'Guardar save na nuvem') : '') + op('covil', 'house', 'Abrir o Covil') + op('fechar', 'stop!', 'Fechar o jogo');
+  $('#disse').textContent = ''; certeza = 0; $('.op').focus();
+}
+const FAZ = {
+  continuar: () => mandar('continuar'), covil: () => mandar('covil'), salvar: () => mandar('rapido', { salvar: true }), carregar: () => mandar('rapido', { salvar: false }),
+  guardar: (b) => { b.disabled = true; $('#disse').textContent = 'Guardando…'; mandar('guardar'); },
+  fechar: (b) => { if (certeza) return mandar('fechar-jogo'); certeza = 1; b.classList.add('certeza'); b.querySelector('span').textContent = 'Fechar mesmo?'; $('#disse').textContent = 'O que você não salvou no jogo se perde.'; }
+};
+function calma() { if (!certeza) return; certeza = 0; const b = $('[data-acao=fechar]'); b.classList.remove('certeza'); b.querySelector('span').textContent = 'Fechar o jogo'; $('#disse').textContent = ''; }
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-acao]'); if (b && !b.disabled) FAZ[b.dataset.acao](b); });
+document.addEventListener('focusin', (e) => { if (e.target.dataset && e.target.dataset.acao !== 'fechar') calma(); });
+function tecla(t) {
+  if (t === 'voltar') return mandar('continuar'); const l = [...document.querySelectorAll('.op:not(:disabled)')], i = l.indexOf(document.activeElement);
+  if (t === 'ok') return i < 0 ? l[0].focus() : l[i].click(); const n = l[(i + (t === 'cima' ? l.length - 1 : 1)) % l.length]; n.focus(); n.scrollIntoView({ block: 'nearest' });
+}
+document.addEventListener('keydown', (e) => { const t = { ArrowUp: 'cima', ArrowDown: 'baixo', ArrowLeft: 'cima', ArrowRight: 'baixo', Escape: 'voltar' }[e.key]; if (t) { e.preventDefault(); tecla(t); } });
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+if (web) web.addEventListener('message', (e) => { const m = e.data || {}; if (m.tipo === 'jogo') { J = { ...m, temSave: m.id === J.id && J.temSave }; desenhar(); } else if (m.tipo === 'save') { if (J.temSave !== m.tem) { const f = (document.activeElement.dataset || {}).acao; J.temSave = m.tem; desenhar(); const b = f && document.querySelector(`[data-acao="${f}"]`); if (b) b.focus(); } } else if (m.tipo === 'tecla') tecla(m.tecla); else if (m.tipo === 'disse') { $('#disse').textContent = m.texto; const b = $('[data-acao=guardar]'); if (b) b.disabled = false; } });
+mandar('pronto');
+</script>
+</body>
+</html>

@@ -12,7 +12,7 @@ sealed class Contexto : ApplicationContext
 
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int valor, int tam);
 
-    public Contexto(bool escondido)
+    public Contexto(bool escondido, bool tv = false)
     {
         janela = new Janela(this);
         janela.FormClosing += (s, e) =>
@@ -45,7 +45,7 @@ sealed class Contexto : ApplicationContext
         icone.BalloonTipClicked += (s, e) => janela.Mostrar(avisoLeva);
 
         Atualizacao.Comecar(janela.Enviar, () => janela.Visible, Sair);
-        if (!escondido) janela.Mostrar();
+        if (!escondido) janela.Mostrar(tv ? "tv" : null);
     }
 
     // ---- menu do ícone: feito na hora de abrir, com os jogos de agora ----
@@ -66,7 +66,7 @@ sealed class Contexto : ApplicationContext
         else if (recentes.Count > 0) { foreach (var j in recentes) Item(j.Nome, () => Pedir("jogar", j.Id), j.Capa); Risco(); }
         Item("Início", () => janela.Mostrar("inicio")); Item("Biblioteca", () => janela.Mostrar("biblioteca")); Item("Loja", () => janela.Mostrar("loja"));
         Item("Grátis", () => janela.Mostrar("gratis"), null, gratis > 0 ? gratis.ToString() : ""); Item("Downloads", () => janela.Mostrar("downloads"), null, baixando); Risco();
-        Item("Ajustes", () => janela.Mostrar("ajustes")); Risco();
+        Item("Modo TV", () => janela.Mostrar("tv")); Item("Ajustes", () => janela.Mostrar("ajustes")); Risco();
         Item("Reiniciar o Covil", Reiniciar); Item("Sair do Covil", Sair);
     }
     // O Windows guarda uma faixa à direita para setas que aqui não existem: as linhas ocupam a largura toda

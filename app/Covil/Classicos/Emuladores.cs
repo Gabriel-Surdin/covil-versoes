@@ -135,14 +135,14 @@ static class Emuladores
         {
             case "pcsx2":
                 Vazio(Path.Combine(d, "portable.ini")); string bios = PastaBios("ps2"); Directory.CreateDirectory(bios);
-                Ini(Path.Combine(d, "inis", "PCSX2.ini"), ("UI", D("SetupWizardIncomplete=false;StartFullscreen=true;ConfirmShutdown=false;HideMouseCursor=true")), ("AutoUpdater", D("CheckAtStartup=false")), ("EmuCore", D("SaveStateOnShutdown=false")),
+                Ini(Path.Combine(d, "inis", "PCSX2.ini"), ("UI", D("SetupWizardIncomplete=false;StartFullscreen=true;ConfirmShutdown=false;HideMouseCursor=true;PauseOnFocusLoss=true")), ("AutoUpdater", D("CheckAtStartup=false")), ("EmuCore", D("SaveStateOnShutdown=false")),
                     ("Folders", new() { ["Bios"] = bios, ["MemoryCards"] = save }), ("Filenames", new() { ["BIOS"] = Path.GetFileName(Directory.EnumerateFiles(bios, "*.bin").FirstOrDefault() ?? "") }), ("MemoryCards", D("Slot1_Enable=true;Slot1_Filename=Mcd001.ps2")), ("InputSources", D("SDL=true;XInput=false")),
                     ("Pad1", D("Type=DualShock2;Up=SDL-0/DPadUp;Right=SDL-0/DPadRight;Down=SDL-0/DPadDown;Left=SDL-0/DPadLeft;Triangle=SDL-0/Y;Circle=SDL-0/B;Cross=SDL-0/A;Square=SDL-0/X;Select=SDL-0/Back;Start=SDL-0/Start;L1=SDL-0/LeftShoulder;L2=SDL-0/+LeftTrigger;R1=SDL-0/RightShoulder;R2=SDL-0/+RightTrigger;L3=SDL-0/LeftStick;R3=SDL-0/RightStick;LUp=SDL-0/-LeftY;LRight=SDL-0/+LeftX;LDown=SDL-0/+LeftY;LLeft=SDL-0/-LeftX;RUp=SDL-0/-RightY;RRight=SDL-0/+RightX;RDown=SDL-0/+RightY;RLeft=SDL-0/-RightX;SmallMotor=SDL-0/SmallMotor;LargeMotor=SDL-0/LargeMotor")),
                     ("Hotkeys", D("SaveStateToSlot=Keyboard/F1;LoadStateFromSlot=Keyboard/F3;ToggleFullscreen=Keyboard/Alt & Keyboard/Return")));
                 break;
             case "retroarch":
                 string est = Path.Combine(Base, "estados", c.Chave), sis = Path.Combine(Base, "bios"); Directory.CreateDirectory(est); Directory.CreateDirectory(sis);
-                File.WriteAllLines(Path.Combine(Base, "covil-retroarch.cfg"), new[] { $"savefile_directory = \"{save}\"", $"savestate_directory = \"{est}\"", $"system_directory = \"{sis}\"", "video_fullscreen = \"true\"", "network_cmd_enable = \"true\"", "network_cmd_port = \"55355\"", "pause_nonactive = \"false\"", "config_save_on_exit = \"false\"", "sort_savefiles_enable = \"false\"", "sort_savefiles_by_content_enable = \"false\"", "savestate_thumbnail_enable = \"true\"", "state_slot = \"0\"", "input_autodetect_enable = \"true\"", "input_menu_toggle_gamepad_combo = \"2\"" });
+                File.WriteAllLines(Path.Combine(Base, "covil-retroarch.cfg"), new[] { $"savefile_directory = \"{save}\"", $"savestate_directory = \"{est}\"", $"system_directory = \"{sis}\"", "video_fullscreen = \"true\"", "network_cmd_enable = \"true\"", "network_cmd_port = \"55355\"", "pause_nonactive = \"true\"", "config_save_on_exit = \"false\"", "sort_savefiles_enable = \"false\"", "sort_savefiles_by_content_enable = \"false\"", "savestate_thumbnail_enable = \"true\"", "state_slot = \"0\"", "input_autodetect_enable = \"true\"", "input_menu_toggle_gamepad_combo = \"2\"" });
                 break;
             case "dolphin":
                 Vazio(Path.Combine(d, "portable.txt")); string cf = Path.Combine(d, "User", "Config");

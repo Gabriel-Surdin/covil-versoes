@@ -1,6 +1,6 @@
 // Avisos do Início (grátis, preço que chegou, novidade de um jogo), a aba Novidades e os jogos de fora das lojas.
 'use strict';
-const Av = { noticias: [], news: {}, fora: new Set(), pasta: '' };
+const Av = { noticias: [], news: {}, fora: new Set(), pasta: '', padrao: true };
 try { JSON.parse(localStorage.getItem('avisos-fora') || '[]').forEach((x) => Av.fora.add(x)); } catch { }
 const chegou = (o) => !o.semPreco && (o.alvo ? o.preco <= o.alvo : o.corte > 0 && o.selo === 'minimo');
 function avisosDoInicio() {
@@ -36,12 +36,14 @@ function renomearAvulso(j) {
   });
 }
 function tirarAvulso(j) { mandar('jogo', { acao: 'avulso-tirar', id: j.id }); receberJogos(Bib.todos.filter((x) => x.id !== j.id)); if (E.tela === 'jogo') voltar(); else desenhar(); aviso(j.nome + ' saiu da biblioteca. Os arquivos continuam no PC.', 'Desfazer', () => mandar('jogo', { acao: 'avulso-devolver' })); }
-const ajusteAvulsos = () => `<div class="card">${linha('Pasta de jogos avulsos', esc(Av.pasta) || 'Cada jogo que estiver nela entra sozinho na biblioteca', `<span class="lin g8"><button class="bt" data-jogo="avulso-pasta" ${Bib.ocupado['avulso-pasta'] ? 'disabled' : ''}>${ic('folder', 16)}${Av.pasta ? 'Mudar' : 'Escolher'}</button>${Av.pasta ? '<button class="bt" data-acao="avulso-sem-pasta">Parar de usar</button>' : ''}</span>`)}</div>`;
+const ajusteAvulsos = () => { const n = Bib.todos.filter(avulso).length; return `<div class="card">${linha('Pasta dos jogos de fora das lojas', esc(Av.pasta), `<span class="lin g8"><button class="bt" data-jogo="avulso-pasta-abrir">Abrir</button><button class="bt" data-jogo="avulso-pasta" ${Bib.ocupado['avulso-pasta'] ? 'disabled' : ''}>Mudar</button>${Av.padrao ? '' : '<button class="bt" data-acao="avulso-padrao">Voltar ao padrão</button>'}</span>`)}
+  ${linha('Um jogo que está em outro lugar', n ? (n === 1 ? '1 jogo' : n + ' jogos') + ' de fora das lojas na Biblioteca' : '', `<button class="bt" data-jogo="avulso-escolher" ${Bib.ocupado['avulso-escolher'] ? 'disabled' : ''}>${ic('plus', 16)}Adicionar jogo</button>`)}</div>
+  <span class="ap">Ponha cada jogo numa pasta só dele, dentro dessa, e ele aparece sozinho na Biblioteca.</span>`; };
 
 const RECEBE_AVISOS = {
   noticias: (m) => { Av.noticias = m.itens; if (E.tela === 'inicio') desenhar(); },
   novidades: (m) => { Av.news[m.app] = m; if (appDaTela() === m.app) desenhar(); },
   avulso: (m) => caixaAvulso(m.nome),
-  avulsos: (m) => { Av.pasta = m.pasta; if (E.tela === 'ajustes') desenhar(); },
+  avulsos: (m) => { Av.pasta = m.pasta; Av.padrao = m.padrao; if (E.tela === 'ajustes') desenhar(); },
   'abrir-produto': (m) => { Bib.proximo = null; abrirProduto(m.id); }
 };

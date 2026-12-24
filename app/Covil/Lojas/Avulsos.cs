@@ -43,6 +43,7 @@ sealed class Avulsos : LojaPrograma
     void Procurar()
     {
         string raiz = Ajustes.PastaAvulsos; bool mudou = lista.Jogos.RemoveAll(j => j.DaPasta && !File.Exists(j.Exe) && Directory.Exists(raiz)) > 0;
+        if (raiz != "" && raiz == Ajustes.PadraoAvulsos && !Directory.Exists(raiz)) try { Directory.CreateDirectory(raiz); } catch (Exception e) { Dados.Log("avulsos (criar pasta): " + e.Message); }
         if (raiz != "" && Directory.Exists(raiz)) try
         {
             var ja = lista.Jogos.Select(j => PastaDe(j.Exe)).ToHashSet(StringComparer.OrdinalIgnoreCase);

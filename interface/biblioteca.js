@@ -150,7 +150,7 @@ const ajusteLojas = () => {
     return linha(l.nome + (l.conta ? ', ' + esc(l.conta) : ''), l.entrar ? 'Pediu para entrar de novo' : l.conectada ? l.total + (l.total === 1 ? ' jogo' : ' jogos') + ', conferido ' + (quando(l.quando) || 'agora') : l.falta || '',
       `<span class="lin g8">${l.conectada && !l.entrar ? bt('atualizar', 'Atualizar', 'Atualizando…', '') : bt('conectar', l.entrar ? 'Entrar' : 'Conectar', 'Conectando…', 'p')}${l.conectada ? `<button class="bt" data-acao="desconectar" data-id="${l.chave}" data-nome="${l.nome}" aria-label="Desconectar ${l.nome}">Desconectar</button>` : ''}</span>`); }).join('')}</div>
     ${todas.every((l) => l.conectada || l.programa) ? '' : '<span class="ap">Você entra na página oficial da loja. O Covil não vê a sua senha.</span>'}
-    <div class="card">${chave('jogos', 'Atualizar os jogos sozinho', '')}${chave('gratis', 'Avisar jogo grátis', '')}${Bib.loja.tem ? chave('precos', 'Avisar bom preço', '') : ''}${Bib.gratis.epic || Bib.loja.tem ? linha('Comprar e resgatar', '', segs('resgatar', [['perguntar', 'Perguntar'], ['navegador', 'No navegador'], ['app', 'No app']])) : ''}</div>${ajusteAvulsos()}`;
+    <div class="card">${chave('jogos', 'Atualizar os jogos sozinho', '')}${chave('gratis', 'Avisar jogo grátis', '')}${Bib.loja.tem ? chave('precos', 'Avisar bom preço', '') : ''}${Bib.gratis.epic || Bib.loja.tem ? linha('Comprar e resgatar', '', segs('resgatar', [['perguntar', 'Perguntar'], ['navegador', 'No navegador'], ['app', 'No app']])) : ''}</div>`;
 };
 
 // ---------- cor e arte do fundo ----------

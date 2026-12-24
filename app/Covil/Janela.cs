@@ -34,6 +34,7 @@ sealed class Janela : Form
     [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int tecla);
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
 
     public Janela(Contexto contexto)
     {
@@ -45,11 +46,13 @@ sealed class Janela : Form
         StartPosition = FormStartPosition.Manual;
         RestaurarPosicao();
         Biblioteca = new Biblioteca(this);
+        Painel = new Painel(async () => ambiente ??= await CoreWebView2Environment.CreateAsync(null, Dados.PastaNavegador), Biblioteca.PedidoDoPainel);
+        VisibleChanged += (s, e) => Biblioteca.ConferirControle(); Controle.Home += () => NaTela(Biblioteca.ApertouHome); Controle.Comecar();
         liberar.Tick += (s, e) => { liberar.Stop(); if (!Visible) SoltarPagina(); };
         Activated += (s, e) => Foco(true);
         Deactivate += (s, e) => Foco(false);
         _ = Handle; // cria a janela já (mesmo escondida) para receber os sinais
-        Sinal.Ouvir(() => { Dados.Log("sinal recebido"); NaTela(() => { Dados.Log("chamaram a janela"); Mostrar(); }); }, () => NaTela(contexto.Sair));
+        Sinal.Ouvir(() => { Dados.Log("sinal recebido"); NaTela(() => { Dados.Log("chamaram a janela"); Mostrar(); }); }, () => NaTela(contexto.Sair), () => NaTela(() => Mostrar("tv")));
         Iniciar();
     }
 
@@ -138,7 +141,7 @@ sealed class Janela : Form
                 Enviar(new { tipo = "app", versao = Dados.Versao, voltou = VoltouDe() });
                 Enviar(Atualizacao.Estado());
                 EnviarJanela();
-                Biblioteca.PaginaPronta();
+                Biblioteca.PaginaPronta(); if (Tv) Enviar(new { tipo = "ir", tela = "tv" });
                 if (telaPendente != null) { Enviar(new { tipo = "ir", tela = telaPendente, jogo = jogoPendente }); telaPendente = null; }
                 Foco(ContainsFocus || ActiveForm == this);
                 break;
@@ -150,8 +153,11 @@ sealed class Janela : Form
             case "abrir-pasta-dados": try { Process.Start(new ProcessStartInfo(Dados.Pasta) { UseShellExecute = true }); } catch { } break;
             // NaTela: fora do aviso do WebView2, que não aceita ser chamado de volta lá de dentro
             case "janela-minimizar": NaTela(() => WindowState = FormWindowState.Minimized); break;
-            case "janela-tamanho": NaTela(() => WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized); break;
-            case "janela-mover": NaTela(Arrastar); break;
+            case "janela-tamanho": NaTela(() => { if (!Tv) WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized; }); break;
+            case "janela-mover": NaTela(() => { if (!Tv) Arrastar(); }); break;
+            case "tv": NaTela(() => TelaDaTv((bool?)m["ativo"] == true)); break;
+            case "barra-de-jogos": try { Process.Start(new ProcessStartInfo("ms-settings:gaming-gamebar") { UseShellExecute = true }); } catch { } break;
+            case "painel" when Dados.Dev: NaTela(Biblioteca.AbrirPainel); break; // só o teste automático: o computador dele não tem controle
             case "menu-bandeja" when Dados.Dev: NaTela(contexto.AbrirMenu); break;
             case "janela-fechar": NaTela(Close); break;
             case "janela-borda": // puxar pela borda de cima, que a página cobre
@@ -195,6 +201,18 @@ sealed class Janela : Form
 
     void EnviarJanela() => Enviar(new { tipo = "janela", max = WindowState == FormWindowState.Maximized });
 
+    // ---- Modo TV: a janela cobre a tela principal inteira, até a barra de tarefas; ao sair, volta como estava ----
+    public Painel Painel { get; private set; }
+    Rectangle antesDaTv; bool maxAntesDaTv; public bool Tv { get; private set; }
+    public bool NaFrente => Visible && GetForegroundWindow() == Handle;
+    void TelaDaTv(bool liga)
+    {
+        if (liga == Tv) return;
+        if (liga) { SalvarPosicao(); maxAntesDaTv = WindowState == FormWindowState.Maximized; antesDaTv = maxAntesDaTv ? RestoreBounds : Bounds; Tv = true; WindowState = FormWindowState.Normal; FormBorderStyle = FormBorderStyle.None; Bounds = Screen.PrimaryScreen.Bounds; }
+        else { FormBorderStyle = FormBorderStyle.Sizable; Bounds = antesDaTv; if (maxAntesDaTv) WindowState = FormWindowState.Maximized; Tv = false; lembrouMaximizada = maxAntesDaTv; EnviarJanela(); }
+        Dados.Log(liga ? "modo tv" : "saiu do modo tv");
+    }
+
     void Foco(bool naFrente)
     {
         Enviar(new { tipo = "foco", ativo = naFrente });
@@ -215,14 +233,15 @@ sealed class Janela : Form
             Show();
             if (cheia && WindowState != FormWindowState.Maximized) WindowState = FormWindowState.Maximized;
         }
-        if (WindowState == FormWindowState.Minimized) WindowState = lembrouMaximizada ? FormWindowState.Maximized : FormWindowState.Normal;
+        if (WindowState == FormWindowState.Minimized) WindowState = lembrouMaximizada && !Tv ? FormWindowState.Maximized : FormWindowState.Normal;
         Activate();
-        SetForegroundWindow(Handle);
+        SetForegroundWindow(Handle); global::Covil.Painel.Frente(Handle);
     }
 
     // O X esconde: a página para de desenhar e, se tiver atualização baixada, aproveita para instalar
     public void Esconder()
     {
+        if (Tv) { Enviar(new { tipo = "tv", ativo = false }); TelaDaTv(false); }
         SalvarPosicao();
         Hide();
         if (web != null)
@@ -259,7 +278,7 @@ sealed class Janela : Form
 
     public void SalvarPosicao()
     {
-        if (!mostrada || WindowState == FormWindowState.Minimized) return;
+        if (!mostrada || Tv || WindowState == FormWindowState.Minimized) return;
         var r = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
         lembrouMaximizada = WindowState == FormWindowState.Maximized;
         var c = Dados.LerConfig();
@@ -282,7 +301,8 @@ sealed class Janela : Form
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
-        if (Visible && WindowState != FormWindowState.Minimized) { lembrouMaximizada = WindowState == FormWindowState.Maximized; if (pronta) EnviarJanela(); }
+        if (Tv && Visible && WindowState == FormWindowState.Normal && Bounds != Screen.PrimaryScreen.Bounds) NaTela(() => { if (Tv && WindowState == FormWindowState.Normal) Bounds = Screen.PrimaryScreen.Bounds; }); // a resolução mudou
+        if (Visible && !Tv && WindowState != FormWindowState.Minimized) { lembrouMaximizada = WindowState == FormWindowState.Maximized; if (pronta) EnviarJanela(); }
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)

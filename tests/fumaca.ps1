@@ -216,11 +216,14 @@ try {
   VaiAoJogo 'Meu Jogo'; Aperta '.heroi .jogar'; Exige (Espera 'abriu: avulso:' $n 30) 'abriu o jogo avulso'; Exige ([bool](Get-Process MeuJogo -ErrorAction SilentlyContinue)) 'e é o programa certo, não o desinstalador'; Start-Process $exe; Start-Sleep 4; Aperta '.heroi .jogar'; Exige (Espera 'fechou: avulso:' $n 30) 'e fechou'
   Exige (Espera 'clássicos: 2 jogos de 2 consoles' 0 20) 'leu os clássicos pelo nome da pasta'; Exige (Espera 'capas de clássicos: 1 de 2' 0 60) 'a capa de verdade veio do acervo aberto'
   Real 'classicos'; $m = (Linhas).Count; VaiAoJogo 'Jogo de Teste'; Aperta '.heroi .jogar'; Start-Sleep 12; Foto '38-baixando-emulador'; Exige (Espera 'abriu: classico:nes' $m 240) 'baixou o RetroArch de verdade e abriu o jogo'; Start-Sleep 6; Foto '39-classico-aberto'
+  Real 'abre-painel'; Exige (Espera 'painel aberto' $m 10) 'o painel abre por cima do jogo'; Start-Sleep 5; Foto '42-painel'
+  node "$PSScriptRoot\real.cjs" $Fotos no-painel salvar; Exige ($LASTEXITCODE -eq 0) 'apertou Save rápido'; Start-Sleep 4; Exige (@(Get-ChildItem "$dados\classicos\estados\nes" -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '\.state' }).Count -ge 1) 'o RetroArch guardou o save rápido de verdade'; Foto '42b-voltou-ao-jogo'
   $sl = "$dados\classicos\saves\nes"; [IO.File]::WriteAllText("$sl\Jogo de Teste (USA).srm", 'save um'); Start-Process $exe; Start-Sleep 4; Aperta '.heroi .jogar'; Exige (Espera 'fechou: classico:nes' $m 40) 'fechou o clássico'
   Exige (Espera 'save de clássico guardado' $m 20) 'o save subiu para a pasta da pessoa'; Exige ((Get-Content "$cl\Saves\nes\Jogo de Teste (USA).srm" -Raw) -eq 'save um') 'e é o save certo'
   Start-Sleep 2; [IO.File]::WriteAllText("$sl\Jogo de Teste (USA).srm", 'save dois'); Real 'save-classico'; Exige ((Get-Content "$cl\Saves\nes\Jogo de Teste (USA).srm" -Raw) -eq 'save um' -and (Get-Content "$sl\Jogo de Teste (USA).srm" -Raw) -eq 'save um') 'voltou o save antigo nos dois lugares'
   Exige (@(Get-ChildItem "$cl\Saves\nes\_versoes" -Recurse -Filter *.srm | Where-Object { (Get-Content $_.FullName -Raw) -eq 'save dois' }).Count -ge 1) 'e o mais novo ficou guardado'; Exige (@(Get-ChildItem "$cl\Saves\nes\_versoes" -Directory).Count -eq 2) 'sem cópia repetida'
   $m = (Linhas).Count; Real 'emuladores'; [void](Espera 'emuladores conferidos' $m 420); Linhas | Select-Object -Skip $m | Where-Object { $_ -match 'emulador' } | ForEach-Object { Diz $_ }; Exige (-not (Linhas | Select-Object -Skip $m | Where-Object { $_ -match 'emulador falhou' -and $_ -notmatch 'Dolphin' })) 'os emuladores baixam do endereço oficial' # o site do Dolphin às vezes recusa os computadores do GitHub
+  Real 'tv'; Roda $exe '--tv'; Start-Sleep 3; Foto '43-tv-pelo-atalho'; Exige ((Linhas)[-1..-6] -match ' modo tv$') 'o atalho --tv abre direto no Modo TV'; Tecla '{ESC}'; Start-Sleep 1; Tecla '{ENTER}'; Start-Sleep 2
   Real 'bandeja'; Start-Sleep 2; Foto '37-bandeja'; Tecla '{DOWN}'; Start-Sleep 1; Foto '37b-bandeja'; Tecla '{ESC}'
   $o = Start-Process "$g\cliente.exe" 'ouvir 25' -PassThru -WindowStyle Hidden -RedirectStandardOutput "$g\eventos.txt"; Start-Sleep 2
   JogaPortal; Exige (Espera 'save guardado: Portal 2' $n 30) 'guardou o save sozinho ao fechar o jogo'
@@ -236,6 +239,7 @@ try {
   $cj = Get-Content "$dados\config.json" -Raw | ConvertFrom-Json; $cj.ajustes.pasta_saves = ''; $cj.ajustes.pasta_avulsos = ''; $cj.ajustes.pasta_classicos = '-'; [IO.File]::WriteAllText("$dados\config.json", ($cj | ConvertTo-Json -Depth 9 -Compress)); Remove-Item 'C:\NuvemTeste' -Recurse; Start-Process $exe; Start-Sleep 5
   Remove-Item $ku, $ke -Recurse; Remove-Item 'C:\UbiTeste', 'C:\EaTeste', "$env:LOCALAPPDATA\Ubisoft Game Launcher" -Recurse
   Stop-Process $srv.Id -ErrorAction SilentlyContinue; Roda $exe '--fechar'; Remove-Item "$dados\dev.txt", "$dados\lojas-teste.txt"; Remove-Item "$dados\ferramentas-teste" -Recurse; Start-Process $exe; Start-Sleep 5
+  $pp = (Get-Content "$dados\config.json" -Raw | ConvertFrom-Json).ajustes.pasta_avulsos_padrao; Exige ($pp -and (Test-Path $pp)) "a pasta padrão dos outros jogos existe: $pp"
   Diz "listas: $(Test-Path "$dados\listas.json")"
 
   Diz '3. atualizar para uma versão boa'
