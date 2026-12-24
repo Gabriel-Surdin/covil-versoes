@@ -258,7 +258,7 @@ const barraDaLista = (titulo, total, ordem, promo, soPromo) => `<div class="titu
 function telaLista(l) {
   const est = l.chave.startsWith('estudio:'), volta = est ? `<div><button class="bt solto" data-acao="voltar">${ic('caret-left', 15)}Voltar</button></div>` : '';
   if (!l.itens) return volta + '<div class="espera ap">Buscando…</div>';
-  return volta + barraDaLista(nomeDaLista(l.chave), l.total, ORDENS_LOJA[l.ordem], l.promo, ['ofertas', 'minimo'].includes(l.chave)) + (l.itens.length ? `<div class="grelha">${l.itens.map(cartaoLoja).join('')}</div>${l.total > l.itens.length ? `<div class="lin" style="justify-content:center"><button class="bt" data-acao="mais-da-lista" ${l.pedindo ? 'disabled' : ''}>${l.pedindo ? 'Buscando…' : 'Mostrar mais'}</button></div>` : ''}` : vazioLoja(est && !l.promo ? 'Nenhum jogo à venda no Brasil' : 'Nada em promoção aqui agora'));
+  return volta + barraDaLista(nomeDaLista(l.chave), l.total, l.chave === 'breve' && !l.ordem ? 'Lançam primeiro' : ORDENS_LOJA[l.ordem], l.promo, ['ofertas', 'minimo', 'breve'].includes(l.chave)) + (l.itens.length ? `<div class="grelha">${l.itens.map(cartaoLoja).join('')}</div>${l.total > l.itens.length ? `<div class="lin" style="justify-content:center"><button class="bt" data-acao="mais-da-lista" ${l.pedindo ? 'disabled' : ''}>${l.pedindo ? 'Buscando…' : 'Mostrar mais'}</button></div>` : ''}` : vazioLoja(est && !l.promo ? 'Nenhum jogo à venda no Brasil' : 'Nada em promoção aqui agora'));
 }
 function telaDesejos(L) {
   const F = Bib.ordemDesejos, todos = L.desejos || [], preco = (o) => o.semPreco ? 1e9 : o.preco;

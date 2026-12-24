@@ -198,6 +198,8 @@ try {
   $cj = Get-Content "$dados\config.json" -Raw | ConvertFrom-Json; if (-not $cj.ajustes) { $cj | Add-Member -Force NoteProperty ajustes ([pscustomobject]@{}) }; $cj.ajustes | Add-Member -Force NoteProperty pasta_saves $nv; [IO.File]::WriteAllText("$dados\config.json", ($cj | ConvertTo-Json -Depth 9 -Compress))
   function Real($parte) { node "$PSScriptRoot\real.cjs" $Fotos $parte; if ($LASTEXITCODE -ne 0) { throw "FALHOU: $parte" } }
   function JogaPortal { Set-ItemProperty 'HKCU:\Software\Valve\Steam' RunningAppID 620 -Type DWord; Start-Sleep 4; Set-ItemProperty 'HKCU:\Software\Valve\Steam' RunningAppID 0 -Type DWord }
+  $av = 'C:\AvulsoTeste\Meu Jogo v1.2'; New-Item -ItemType Directory -Force $av | Out-Null; Copy-Item "$g\jogo.exe" "$av\MeuJogo.exe"; Copy-Item "$g\jogo.exe" "$av\unins000.exe"; (Get-Item $av).LastWriteTime = (Get-Date).AddMinutes(-5)
+  $cj.ajustes | Add-Member -Force NoteProperty pasta_avulsos 'C:\AvulsoTeste'; [IO.File]::WriteAllText("$dados\config.json", ($cj | ConvertTo-Json -Depth 9 -Compress))
   $ajuda = (& "$g\cliente.exe") -join ''; Exige ($ajuda -eq 'instalado, protocolo 1') 'a Ilhota consegue saber que o Covil está instalado'
   $n = (Linhas).Count; [IO.File]::WriteAllText("$g\pede.cmd", '"C:\GogTeste\cliente.exe" "{\"v\":1,\"id\":1,\"tipo\":\"resumo\"}" > C:\GogTeste\r1.txt'); $pc = Start-Process "$g\pede.cmd" -PassThru -WindowStyle Hidden; Exige ($pc.WaitForExit(40000)) 'o pedido não fica preso'; $r1 = Get-Content "$g\r1.txt" -Raw -Encoding UTF8; Exige ($r1 -match '"ok":true' -and $r1 -match '"recentes"') 'a ponte abre o Covil quieto e responde'
   [void](Espera 'na lista' $n 60); Start-Sleep 8
@@ -206,6 +208,9 @@ try {
   Exige (($r2[1] | ConvertFrom-Json).erro -match 'encontrei' -and ($r2[2] | ConvertFrom-Json).erro -match 'desconhecido' -and ($r2[3] | ConvertFrom-Json).ok -eq $false -and ($r2[4] | ConvertFrom-Json).ok) 'pedido errado recebe um erro claro e não derruba a conversa'
   Start-Sleep 3; $h = [J]::Achar((Get-Process Covil | Select-Object -First 1).Id); Exige ([J]::IsWindowVisible($h)) 'a ponte traz a janela do Covil'
   Exige (Espera 'loja: 8 jogos com pre' $n 30) 'baixou os preços da Loja'; Real 'loja'
+  Exige (Espera 'avulso achado: Meu Jogo' 0 5) 'a pasta de avulsos entrou na biblioteca, com o nome limpo'; Real 'novo'
+  VaiAoJogo 'Meu Jogo'; Aperta '.heroi .jogar'; Exige (Espera 'abriu: avulso:' $n 30) 'abriu o jogo avulso'; Exige ([bool](Get-Process MeuJogo -ErrorAction SilentlyContinue)) 'e é o programa certo, não o desinstalador'; Start-Process $exe; Start-Sleep 4; Aperta '.heroi .jogar'; Exige (Espera 'fechou: avulso:' $n 30) 'e fechou'
+  Real 'bandeja'; Start-Sleep 2; Foto '37-bandeja'; Tecla '{DOWN}'; Start-Sleep 1; Foto '37b-bandeja'; Tecla '{ESC}'
   $o = Start-Process "$g\cliente.exe" 'ouvir 25' -PassThru -WindowStyle Hidden -RedirectStandardOutput "$g\eventos.txt"; Start-Sleep 2
   JogaPortal; Exige (Espera 'save guardado: Portal 2' $n 30) 'guardou o save sozinho ao fechar o jogo'
   Start-Sleep 2; [IO.File]::WriteAllText("$sv\a.sav", 'dois!'); $m = (Linhas).Count; JogaPortal; Exige (Espera 'save guardado: Portal 2' $m 30) 'guardou a versão nova'
@@ -217,7 +222,7 @@ try {
   foreach ($x in @('s/0', 'mau'), @('covil.json', '{"v":1,"arquivos":{"s/0":"<home>/mau.txt"}}')) { $w = New-Object IO.StreamWriter $z.CreateEntry($x[0]).Open(); $w.Write($x[1]); $w.Dispose() }; $z.Dispose()
   Real 'mau'; Exige (-not (Test-Path "$env:USERPROFILE\mau.txt") -and [IO.File]::ReadAllText("$sv\a.sav") -eq 'um') 'o save adulterado não escreveu nada'
   $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = ''; Roda $exe '--fechar'
-  $cj = Get-Content "$dados\config.json" -Raw | ConvertFrom-Json; $cj.ajustes.pasta_saves = ''; [IO.File]::WriteAllText("$dados\config.json", ($cj | ConvertTo-Json -Depth 9 -Compress)); Remove-Item 'C:\NuvemTeste' -Recurse; Start-Process $exe; Start-Sleep 5
+  $cj = Get-Content "$dados\config.json" -Raw | ConvertFrom-Json; $cj.ajustes.pasta_saves = ''; $cj.ajustes.pasta_avulsos = ''; [IO.File]::WriteAllText("$dados\config.json", ($cj | ConvertTo-Json -Depth 9 -Compress)); Remove-Item 'C:\NuvemTeste' -Recurse; Start-Process $exe; Start-Sleep 5
   Remove-Item $ku, $ke -Recurse; Remove-Item 'C:\UbiTeste', 'C:\EaTeste', "$env:LOCALAPPDATA\Ubisoft Game Launcher" -Recurse
   Stop-Process $srv.Id -ErrorAction SilentlyContinue; Roda $exe '--fechar'; Remove-Item "$dados\dev.txt", "$dados\lojas-teste.txt"; Remove-Item "$dados\ferramentas-teste" -Recurse; Start-Process $exe; Start-Sleep 5
   Diz "listas: $(Test-Path "$dados\listas.json")"

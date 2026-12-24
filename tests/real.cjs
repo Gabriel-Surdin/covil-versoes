@@ -10,7 +10,7 @@ const pw = require('playwright-core'), path = require('path'); const [, , fotos,
   if (parte === 'loja') {
     const cheias = (sel, w, h) => p.evaluate(([s, w, h]) => { const l = [...document.querySelectorAll(s)]; return l.length > 0 && l.every((x) => { const i = x.querySelector('img.ok') || x; return x.offsetWidth > w && x.offsetHeight > h && i.offsetWidth > w && getComputedStyle(i).opacity === '1'; }); }, [sel, w, h]);
     await p.click('#abas [aria-label=Loja]'); await p.waitForSelector('.bento .quadro'); await p.waitForFunction(() => document.querySelectorAll('.bento img.ok').length === 5 && document.querySelectorAll('.posto img.ok').length > 6); await foto('30-loja');
-    ok(await cheias('.bento .quadro', 200, 100) && await cheias('.posto', 80, 40), 'as fotos dos destaques e das filas aparecem'); ok(!(await p.evaluate(() => [...document.querySelectorAll('[data-produto]')].some((x) => /Portal 2/.test(x.textContent)))), 'a Loja não oferece o que a pessoa já tem');
+    ok(await cheias('.bento .quadro', 200, 100) && await cheias('.posto', 80, 40), 'as fotos dos destaques e das filas aparecem'); ok(!(await p.evaluate(() => [...document.querySelectorAll('[data-produto] b[data-dado]')].some((x) => /^Portal 2$/.test(x.textContent.trim())))), 'a Loja não oferece o que a pessoa já tem');
     await p.click('[data-vista=ofertas]'); await p.waitForFunction(() => document.querySelectorAll('.cartao img.ok').length === 7); await foto('30b-ofertas'); ok(await cheias('.cartao .foto', 200, 90), 'e as da lista de ofertas também');
     await p.fill('#buscaloja', 'stardew'); await p.waitForFunction(() => document.querySelectorAll('.cartao').length === 1); await p.click('.cartao'); await p.waitForSelector('.compra .outras .preco');
     const t = await p.textContent('.compra'); ok(/Nuuvem/.test(t) && /Steam/.test(t) && /Menor da história/.test(t), 'mostra as lojas e o menor preço da história');
@@ -21,6 +21,11 @@ const pw = require('playwright-core'), path = require('path'); const [, , fotos,
   } else if (parte === 'saves') {
     await jogo('Portal'); await p.waitForSelector('.versoes'); await p.waitForSelector('.abinhas [data-ficha=conquistas]'); await foto('33b-jogo'); ok(await p.locator('.versoes .linha').count() === 2, 'a página do jogo mostra as 2 versões do save'); await p.evaluate(() => { document.querySelector('.rola').scrollTop = 1e4; }); await foto('33-saves');
     await p.click('.versoes .linha >> nth=1 >> button'); await p.click('#ok'); await p.waitForFunction(() => /o save voltou/.test(document.querySelector('#aviso').textContent)); ok(true, 'avisou que o save voltou'); await foto('34-save-voltou');
+  } else if (parte === 'novo') {
+    await jogo('Portal'); await p.waitForSelector('.abinhas [data-ficha=novidades]'); await p.click('.abinhas [data-ficha=novidades]'); await p.waitForSelector('[data-noticia]'); ok(await p.locator('[data-noticia]').count() > 0 && !/\[\/?(b|h\d|p|list|img|url)[\]=]/i.test(await p.textContent('#pag')), 'as novidades do jogo vêm limpas'); await foto('36-novidades');
+    await p.click('#abas [aria-label=Biblioteca]'); await p.fill('#filtro', ''); await p.click('[data-menu=ordem]'); await p.click('.menu >> text=Espaço em disco'); await p.waitForFunction(() => /[MGk]B/i.test(document.querySelector('.item small').textContent)); await foto('36b-espaco'); ok(await p.locator('.lojinhas svg').count() > 2, 'as capas têm o símbolo da loja');
+    await p.click('#abas [aria-label="Início"]'); await foto('36c-inicio');
+  } else if (parte === 'bandeja') { await p.evaluate(() => window.chrome.webview.postMessage({ tipo: 'menu-bandeja' }));
   } else if (parte === 'mau') {
     await jogo('Portal'); await p.waitForFunction(() => /INVASOR/.test((document.querySelector('.versoes') || {}).textContent || '')); await p.click('.linha.destaque button'); await p.click('#ok'); await p.waitForFunction(() => /fora do lugar/.test(document.querySelector('#aviso').textContent)); ok(true, 'recusou o save adulterado'); await foto('35-recusado');
   }

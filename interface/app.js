@@ -171,7 +171,7 @@ const MENUS = {
   jogo: (x, y, id) => { const j = Bib.por[id]; if (j) menu(x, y, j.nome, itensDoJogo(j)); },
   loja: (x, y) => menu(x, y, 'Loja', ['', ...new Set(Bib.todos.map((j) => j.loja))].map((n) => [Bib.f.loja === n ? 'check' : 'storefront', n || 'Todas as lojas', () => filtro({ loja: n })])),
   estilos: (x, y) => menu(x, y, 'Estilos e preços', [...['preco:20', 'preco:50', 'preco:100'].map((k) => [k, LISTAS[k], 'tag']), ...(Bib.loja.estilos || []).map((e) => ['estilo:' + e.id, e.nome, 'game-controller'])].map(([k, n, i]) => [Bib.vista === k ? 'check' : i, n, () => verNaLoja(k)])),
-  'ordem-loja': (x, y) => { const d = Bib.vista === 'desejos', o = d ? Bib.ordemDesejos : Bib.lista; menu(x, y, 'Ordenar por', Object.entries(d ? ORDENS_DESEJOS : ORDENS_LOJA).map(([k, n]) => [o.ordem === k ? 'check' : 'sort-ascending', n, () => mudarLista({ ordem: k })])); },
+  'ordem-loja': (x, y) => { const d = Bib.vista === 'desejos', o = d ? Bib.ordemDesejos : Bib.lista; menu(x, y, 'Ordenar por', Object.entries(d ? ORDENS_DESEJOS : ORDENS_LOJA).map(([k, n]) => [o.ordem === k ? 'check' : 'sort-ascending', !k && !d && Bib.vista === 'breve' ? 'Lançam primeiro' : n, () => mudarLista({ ordem: k })])); },
   ordem: (x, y) => menu(x, y, 'Ordenar por', Object.entries(ORDENS).map(([k, n]) => [E.aj.ordem === k ? 'check' : 'sort-ascending', n, () => { mudar('ordem', k); filtro({}); }]))
 };
 
