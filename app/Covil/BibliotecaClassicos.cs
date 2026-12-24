@@ -37,6 +37,15 @@ sealed partial class Biblioteca
             case "classico-emulador": if (Emuladores.Todos.Contains(id)) { Ajustes.PorEmulador(id, (bool?)m["meu"] == true ? Emuladores.NoPc(id) : ""); MandarClassicos(); } return true;
             case "classico-baixar-tudo" when Dados.Dev: // só o teste automático: confere se o endereço oficial de cada emulador ainda vale
                 _ = Task.Run(async () => { foreach (var e in Emuladores.Todos) try { await Emuladores.Instalar(e, _ => { }, default); } catch (Exception x) { Dados.Log("emulador falhou: " + Emuladores.Nome(e) + ", " + x.Message); } Dados.Log("emuladores conferidos"); }); return true;
+            case "classico-site": if (Emuladores.Todos.Contains(id)) Gratis.Abrir(Emuladores.Site(id)); return true;
+            case "classico-escolher": // o próprio emulador da pessoa, apontado por ela
+                if (Emuladores.Todos.Contains(id)) janela.NaTela(() =>
+                {
+                    using var d = new OpenFileDialog { Title = "Escolha o " + Emuladores.Nome(id), Filter = Emuladores.Programa(id) + "|" + Emuladores.Programa(id), CheckFileExists = true };
+                    if (d.ShowDialog(janela) == DialogResult.OK && Path.GetFileName(d.FileName).Equals(Emuladores.Programa(id), StringComparison.OrdinalIgnoreCase)) { Ajustes.PorEmulador(id, d.FileName); Emuladores.Falhou.Remove(id); MandarClassicos(); }
+                    Fim("classico-escolher" + id);
+                });
+                return true;
             case "classico-desistir": classicos.Desistir(); return true;
             case "sobre" when Classico(id): _ = SobreClassico(id); return true;
             case "pasta" when Classico(id): if (classicos.De(id) is { } r) Abrir(Path.GetDirectoryName(r.Caminho)); return true;

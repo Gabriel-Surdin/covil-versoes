@@ -17,8 +17,11 @@ static class Emuladores
     public static IEnumerable<string> Todos => lista.Keys;
     public static string Nome(string emu) => lista[emu].Nome;
     static readonly HttpClient http = Cliente();
-    static HttpClient Cliente() { var h = new HttpClient { Timeout = Timeout.InfiniteTimeSpan }; h.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Covil"); return h; }
+    static HttpClient Cliente() { var h = new HttpClient { Timeout = Timeout.InfiniteTimeSpan }; h.DefaultRequestHeaders.UserAgent.ParseAdd("Covil/" + Dados.Versao.Split('-')[0] + " (+https://github.com/Gabriel-Surdin/covil-versoes)"); return h; }
 
+    public static readonly HashSet<string> Falhou = new(); // o site dele não deixou baixar: a pessoa pode apontar o programa
+    public static string Site(string emu) => emu switch { "dolphin" => "https://dolphin-emu.org/download/", "ppsspp" => "https://www.ppsspp.org/download/", "retroarch" => "https://www.retroarch.com/?page=platforms", "pcsx2" => "https://pcsx2.net/downloads/", "rpcs3" => "https://rpcs3.net/download", _ => "https://shadps4.net/downloads/" };
+    public static string Programa(string emu) => lista[emu].Exe;
     static string PastaNossa(string emu) => Path.Combine(Base, "emuladores", emu);
     static readonly Dictionary<string, string> achados = new();
     // O do Covil, já baixado ("" = ainda não)
@@ -43,7 +46,8 @@ static class Emuladores
     // ---- baixar ----
     public static async Task<string> Instalar(string emu, Action<string> diz, CancellationToken parar)
     {
-        if (Exe(emu) is { Length: > 0 } ja) return ja; string nome = lista[emu].Nome; diz("Procurando o " + nome + "…"); var (url, sha) = await Endereco(emu, parar); Dados.Log("emulador: baixando " + nome + " de " + new Uri(url).Host);
+        if (Exe(emu) is { Length: > 0 } ja) return ja; string nome = lista[emu].Nome; diz("Procurando o " + nome + "…"); string url, sha;
+        try { (url, sha) = await Endereco(emu, parar); } catch (HttpRequestException e) { Dados.Log("emulador " + emu + ": " + e.Message); Falhou.Add(emu); throw new Exception("O site do " + nome + " não deixou baixar agora. Dá para baixar por lá: Ajustes, Clássicos"); } Dados.Log("emulador: baixando " + nome + " de " + new Uri(url).Host);
         string d = PastaNossa(emu), arq = Path.Combine(Base, emu + (url.EndsWith(".zip") ? ".zip" : ".7z")); Directory.CreateDirectory(d); string marca = Path.Combine(d, "incompleto"); File.WriteAllText(marca, "");
         try
         {
@@ -53,7 +57,7 @@ static class Emuladores
         }
         catch (HttpRequestException e) { Dados.Log("emulador " + emu + ": " + e.Message); throw new Exception("Não consegui baixar o " + nome + " agora"); }
         finally { try { File.Delete(arq); } catch { } }
-        File.Delete(marca); string exe = Nosso(emu); if (exe == "") throw new Exception("O " + nome + " mudou e o Covil não achou o programa dele"); Dados.Log("emulador pronto: " + nome); return exe;
+        File.Delete(marca); Falhou.Remove(emu); string exe = Nosso(emu); if (exe == "") throw new Exception("O " + nome + " mudou e o Covil não achou o programa dele"); Dados.Log("emulador pronto: " + nome); return exe;
     }
     static async Task<string> Texto(string u, CancellationToken parar) { using var t = CancellationTokenSource.CreateLinkedTokenSource(parar); t.CancelAfter(TimeSpan.FromSeconds(40)); return await http.GetStringAsync(u, t.Token); }
     static async Task<(string, string)> Github(string repo, string nome, CancellationToken parar)
@@ -70,7 +74,7 @@ static class Emuladores
             case "rpcs3": return await Github("RPCS3/rpcs3-binaries-win", @"win64.*\.7z$", parar);
             case "shadps4": return await Github("shadps4-emu/shadPS4", @"win64-(sdl|qt).*\.zip$", parar);
             case "ppsspp": { var m = Regex.Match(await Texto("https://www.ppsspp.org/download/", parar), @"files/([0-9_]+)/ppsspp_win\.zip"); if (!m.Success) break; return ("https://www.ppsspp.org/files/" + m.Groups[1].Value + "/ppsspp_win.zip", ""); }
-            case "dolphin": { var m = Regex.Match(await Texto("https://dolphin-emu.org/download/", parar), @"https://dl\.dolphin-emu\.org/(releases|builds)/[^""'\s]+-x64\.7z"); if (!m.Success) break; return (m.Value, ""); }
+            case "dolphin": { foreach (var n in JsonNode.Parse(await Texto("https://dolphin-emu.org/update/latest/beta/", parar))?["artifacts"] as JsonArray ?? new()) if (((string)n["system"] ?? "").Contains("Windows x64") && ((string)n["url"] ?? "").StartsWith("https://dl.dolphin-emu.org/") && ((string)n["url"]).EndsWith(".7z")) return ((string)n["url"], ""); break; } // o mesmo endereço que o Dolphin usa para se atualizar
             case "retroarch": { var v = Regex.Matches(await Texto("https://buildbot.libretro.com/stable/", parar), @"stable/(\d+\.\d+\.\d+)/").Select(x => Version.Parse(x.Groups[1].Value)).OrderByDescending(x => x).FirstOrDefault(); if (v == null) break; return ("https://buildbot.libretro.com/stable/" + v + "/windows/x86_64/RetroArch.7z", ""); }
         }
         throw new Exception("Não achei o download oficial do " + lista[emu].Nome);

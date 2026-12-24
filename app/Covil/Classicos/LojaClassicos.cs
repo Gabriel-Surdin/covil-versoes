@@ -203,7 +203,7 @@ sealed class LojaClassicos : LojaPrograma
     // ---- para a página ----
     public object ParaPagina() => new
     {
-        tipo = "classicos", pasta = Raiz, escolhida = Ajustes.PastaClassicos is { Length: > 1 }, consoles = roms.Values.GroupBy(r => r.Console).OrderBy(g => g.Key.Nome).Select(g => new { chave = g.Key.Chave, nome = g.Key.Nome, quantos = g.Count(), emulador = Emuladores.Nome(g.Key.Emu), emu = g.Key.Emu, pronto = Emuladores.Exe(g.Key.Emu) != "", meu = Emuladores.Meu(g.Key.Emu), noPc = !Emuladores.Meu(g.Key.Emu) && Emuladores.NoPc(g.Key.Emu) != "", bios = FaltaBios(g.Key) }).ToList()
+        tipo = "classicos", pasta = Raiz, escolhida = Ajustes.PastaClassicos is { Length: > 1 }, consoles = roms.Values.GroupBy(r => r.Console).OrderBy(g => g.Key.Nome).Select(g => new { chave = g.Key.Chave, nome = g.Key.Nome, quantos = g.Count(), emulador = Emuladores.Nome(g.Key.Emu), emu = g.Key.Emu, pronto = Emuladores.Exe(g.Key.Emu) != "", meu = Emuladores.Meu(g.Key.Emu), falhou = Emuladores.Falhou.Contains(g.Key.Emu), noPc = !Emuladores.Meu(g.Key.Emu) && Emuladores.NoPc(g.Key.Emu) != "", bios = FaltaBios(g.Key) }).ToList()
     };
     public override Task Desinstalar(string id, Posse p) => throw new Exception("O Covil não apaga clássicos");
 }
