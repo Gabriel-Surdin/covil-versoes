@@ -19,14 +19,15 @@ sealed class Painel : Form
     [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint f, UIntPtr x);
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int t);
 
-    readonly Func<Task<CoreWebView2Environment>> ambiente; readonly Action<JsonObject> pedido; readonly System.Windows.Forms.Timer descartar = new() { Interval = 60000 };
+    readonly Func<Task<CoreWebView2Environment>> ambiente; readonly Action<JsonObject> pedido; readonly System.Windows.Forms.Timer descartar = new() { Interval = 60000 }, vigia = new() { Interval = 200 }; bool firme; int fora;
     WebView2 web; bool pronta; IntPtr jogo; object dados; public bool Aberto { get; private set; }
 
     public Painel(Func<Task<CoreWebView2Environment>> ambiente, Action<JsonObject> pedido)
     {
         this.ambiente = ambiente; this.pedido = pedido; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual; BackColor = Color.FromArgb(14, 14, 16); Text = "Covil, menu do jogo"; KeyPreview = true;
         descartar.Tick += (s, e) => { descartar.Stop(); if (!Aberto) Soltar(); }; Controle.Tecla += t => { try { if (IsHandleCreated) BeginInvoke(() => Enviar(new { tipo = "tecla", tecla = t })); } catch { } };
-        Deactivate += (s, e) => { if (Aberto && Visible) Fechar(false); }; // clicou no jogo
+        // Jogo em tela cheia às vezes puxa a frente de volta enquanto o painel abre: insiste. Depois de firme, perder a frente é a pessoa ter ido para outro lugar
+        vigia.Tick += (s, e) => { if (!Aberto) { vigia.Stop(); return; } if (GetForegroundWindow() == Handle) { fora = 0; firme = true; } else if (!firme) { if (++fora <= 10) { Frente(Handle); web?.Focus(); if (fora == 10) Dados.Log("painel: não ficou na frente"); } } else if (++fora >= 2) Fechar(false); };
     }
     protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x80; return p; } } // fora do Alt+Tab
     protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); int redondo = 2; DwmSetWindowAttribute(Handle, 33, ref redondo, 4); }
@@ -34,7 +35,7 @@ sealed class Painel : Form
     public async Task Abrir(object d)
     {
         descartar.Stop(); dados = d; if (Aberto) { Enviar(d); return; } jogo = GetForegroundWindow(); var t = Screen.FromHandle(jogo).Bounds; float k = Math.Max(1f, t.Height / 1080f); int m = (int)(34 * k), l = (int)Math.Min(t.Width - 2 * m, 440 * k);
-        Aberto = true; Controle.ComPainel = true; Bounds = new Rectangle(t.X + m, t.Y + m, l, t.Height - 2 * m); Show(); Bounds = new Rectangle(t.X + m, t.Y + m, l, t.Height - 2 * m); Frente(Handle); Dados.Log("painel aberto");
+        Aberto = true; firme = false; fora = 0; vigia.Start(); Controle.ComPainel = true; Bounds = new Rectangle(t.X + m, t.Y + m, l, t.Height - 2 * m); Show(); Bounds = new Rectangle(t.X + m, t.Y + m, l, t.Height - 2 * m); Frente(Handle); Dados.Log("painel aberto");
         try
         {
             if (web == null)
@@ -54,6 +55,7 @@ sealed class Painel : Form
     void Enviar(object m) { if (pronta) try { web?.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(m)); } catch { } }
 
     // devolve: o jogo volta para a frente
+    public bool JogoNaFrente => GetForegroundWindow() == jogo;
     public void Fechar(bool devolve) { if (!Aberto) return; Aberto = false; Controle.ComPainel = false; Hide(); if (web != null) web.Visible = false; if (devolve && jogo != IntPtr.Zero) Frente(jogo); descartar.Start(); Dados.Log("painel fechado"); }
     void Soltar() { pronta = false; var v = web; web = null; if (v == null) return; Controls.Remove(v); try { v.Dispose(); } catch { } }
 
@@ -63,6 +65,7 @@ sealed class Painel : Form
     public static void Frente(IntPtr h)
     {
         var f = GetForegroundWindow(); if (f == h || h == IntPtr.Zero) return; uint a = GetWindowThreadProcessId(f, IntPtr.Zero), eu = GetCurrentThreadId(); bool ligou = a != 0 && a != eu && AttachThreadInput(eu, a, true);
+        keybd_event(0xE8, 0, 0, UIntPtr.Zero); keybd_event(0xE8, 0, 2, UIntPtr.Zero); // tecla sem uso: dá ao Covil o direito de trocar a janela da frente
         BringWindowToTop(h); SetForegroundWindow(h); if (ligou) AttachThreadInput(eu, a, false);
     }
 }
