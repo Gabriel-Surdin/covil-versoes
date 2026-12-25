@@ -153,3 +153,7 @@ Toda versão nova PRECISA mandar `pronta`, senão ela mesma se desfaz.
 ## 0.11.1
 - Barra de tarefas (`BarraDeTarefas.cs`): jump list do Windows, reescrita 1,2 s depois de algo mudar. Cada linha abre `Covil.exe` com um pedido (`--ir`, `--jogar`, `--parar`, `--reiniciar`, `--sair`); o Covil aberto recebe por `pedido.txt` e pelo evento `Pedido`. O desenho do menu é do Windows, não dá para mudar. Ícones: `docs/gerar-atalhos.cjs`.
 - Painel do Home na página: `pintarLado` em `tv.js`. Não repete as seções do topo.
+
+## 0.12.1
+- Tamanho antes de instalar: `LojaDireta.Medida` guarda por 7 dias em `tamanhos-lojas.json` e junta pedidos iguais. `info` responde duas vezes: na hora (pasta, espaço, `medindo`) e quando a loja responde. `info-antes` antecipa.
+- Espera: botão desligado que termina em "…" ganha a rodinha sozinho (`vivo` em `troca.js`). `.espera` e `.barra.indo` também se mexem. Tela nova que espera algo usa um desses três ou `.osso`.

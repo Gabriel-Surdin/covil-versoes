@@ -1,7 +1,9 @@
 // Muda na tela só o que mudou, em vez de refazer tudo: não pisca, não perde clique, foco, rolagem nem o que está sendo escrito.
 // Itens de lista levam data-k (nome único entre os irmãos) para serem reconhecidos quando mudam de lugar.
 'use strict';
-function trocar(alvo, html) { const t = document.createElement('template'); t.innerHTML = html; igualar(alvo, t.content); }
+// Botão desligado que termina em "…" está trabalhando: ganha a rodinha, em qualquer tela
+const vivo = (html) => html.includes('…') ? html.replace(/<button ([^>]*?)\bdisabled\b([^>]*)>((?:(?!<\/button>)[^])*?…)<\/button>/g, '<button $1disabled data-vai$2>$3</button>') : html;
+function trocar(alvo, html) { const t = document.createElement('template'); t.innerHTML = vivo(html); igualar(alvo, t.content); }
 function igualar(a, b) {
   const comNome = new Map(); for (const v of a.children) if (v.dataset.k) comNome.set(v.dataset.k, v);
   let aqui = a.firstChild;

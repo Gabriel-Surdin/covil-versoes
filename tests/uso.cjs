@@ -44,7 +44,7 @@ async function abrir(nav, w, h, dados) {
   await p.addInitScript(() => { window.env = []; const c = window.chrome || (window.chrome = {}); Object.defineProperty(c, 'webview', { value: { postMessage: (m) => window.env.push(m), addEventListener: (t, f) => { window.rec = (m) => f({ data: m }); } } }); });
   await p.goto('https://covil.app/index.html'); await p.waitForFunction(() => window.env.some((m) => m.tipo === 'pronta'));
   p.rec = (m) => p.evaluate((x) => window.rec(x), m);
-  p.parou = () => p.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  p.parou = () => p.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
   p.meio = async () => { await p.parou(); return p.evaluate(() => { const e = [...document.querySelectorAll('.item')].find((x) => x.querySelector('.capa').getBoundingClientRect().top > innerHeight * .35), b = e.querySelector('.capa').getBoundingClientRect(); window.no = e; window.img = e.querySelector('img'); return { id: e.dataset.abre, top: e.getBoundingClientRect().top, x: b.left + b.width / 2, y: b.top + 20 }; }); };
   p.menu = (n) => p.click(`#abas [aria-label="${n}"]`);
   p.foto = async (n) => { if (FOTOS) { await p.waitForTimeout(700); await p.screenshot({ path: path.join(FOTOS, n + '.png') }); } };
@@ -167,9 +167,10 @@ const palavras = () => { const c = document.querySelector('#pag').cloneNode(true
   p = await abrir(nav, 1000, 640, bib(40)); await p.menu('Biblioteca'); await p.click('[data-menu=loja]'); await p.click('.menu >> text=GOG');
   exige(await p.locator('.item').count() === 10 && await p.locator('.item[data-abre^="steam"]').count() === 0, 'filtrar por loja'); 
   await p.click('.item[data-abre="gog:36"] .selo'); const olha = async (n) => { await p.parou(); for (const d of await p.evaluate(defeitos)) exige(false, n + ': ' + d); await p.foto('gog-' + n); };
-  exige(await p.isDisabled('#ok'), 'só dá para instalar depois de saber o tamanho'); await olha('instalar-esperando');
+  const anda = () => p.evaluate(() => document.getAnimations().some((a) => a.playState === 'running' && a.effect.getTiming().iterations === Infinity && document.querySelector('.caixa').contains(a.effect.target)));
+  exige(await anda(), 'a janela mostra na hora que está trabalhando'); await p.rec({ tipo: 'info', id: 'gog:36', tamanho: 0, pasta: 'D:\\Jogos', livre: 9e11, erro: '', medindo: true }); exige(await anda() && /D:/.test(await p.textContent('.caixa')) && !await p.isDisabled('#ok'), 'pasta e espaço aparecem na hora, e já dá para instalar sem esperar o tamanho'); await p.foto('gog-instalar-esperando'); await p.evaluate(() => document.getAnimations().forEach((a) => a.effect.getTiming().iterations === Infinity || a.finish())); for (const d of await p.evaluate(defeitos)) exige(false, 'instalar-esperando: ' + d);
   await p.evaluate(() => { window.cx = document.querySelector('.caixa'); });
-  await p.rec({ tipo: 'info', id: 'gog:36', tamanho: 21e9, pasta: 'D:\\Jogos\\Uma pasta com um nome bem comprido que não cabe\\Outra dentro dela com mais nome', livre: 9e11, erro: '' }); await olha('instalar');
+  await p.rec({ tipo: 'info', id: 'gog:36', tamanho: 21e9, pasta: 'D:\\Jogos\\Uma pasta com um nome bem comprido que não cabe\\Outra dentro dela com mais nome', livre: 9e11, erro: '' }); await olha('instalar'); exige(!await anda(), 'com tudo pronto, nada fica girando');
   exige(await p.evaluate(() => window.cx.isConnected), 'a janelinha não pisca quando o tamanho chega');
   await p.rec({ tipo: 'info', id: 'gog:36', tamanho: 21e9, precisa: 42e9, pasta: 'E:\\Jogos', livre: 3e10, erro: '' }); exige(await p.isDisabled('#ok') && /Falta espaço/.test(await p.textContent('.caixa')), 'avisa quando não cabe'); await olha('nao-cabe');
   await p.rec({ tipo: 'info', id: 'gog:36', tamanho: 0, pasta: 'E:\\Jogos', livre: 3e10, erro: 'Não consegui falar com a GOG agora' }); await olha('sem-internet'); await p.click('#ok');

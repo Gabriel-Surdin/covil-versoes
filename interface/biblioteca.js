@@ -138,7 +138,7 @@ function telaDownloads() {
   const [d, ...resto] = l, j = Bib.por[d.id], n = (v, r) => `<span class="col"><span class="num">${v}</span><span class="ap">${r}</span></span>`, t = numerosDl(d);
   return `<div class="pag"><div class="topo"><h1 class="t">Downloads</h1></div><div class="rola"><div class="col g30"><div class="larga" style="border-radius:26px;min-height:250px">${img(j.larga)}<div style="position:absolute;inset:0;background:linear-gradient(90deg,color-mix(in srgb,var(--lav) 94%,transparent),color-mix(in srgb,var(--lav) 62%,transparent) 60%,color-mix(in srgb,var(--lav) 25%,transparent))"></div>
     <div class="col g16" style="position:relative;padding:28px 30px"><div class="lin" style="justify-content:space-between"><div class="col" style="gap:6px"><span class="fr" style="font-weight:600">${d.atualizacao ? 'Atualização' : 'Instalação'}, ${j.loja}</span><h1 style="font-size:40px">${esc(j.nome)}</h1></div>${d.nosso ? botoesDl(d) : `<button class="bt" data-jogo="downloads" ${Bib.ocupado.downloads ? 'disabled' : ''}>${ic('arrow-square-out', 16)}${Bib.ocupado.downloads ? 'Abrindo a Steam…' : 'Pausar ou cancelar na Steam'}</button>`}</div>
-    ${d.estado === 'erro' ? '' : `<div class="lin" style="gap:44px">${d.ativo && d.estado !== 'instalando' ? n(t.falta, 'Tempo que falta') + n(t.vel, 'Velocidade') : n(t.falta, 'Agora')}${n(t.baixado, d.estimado ? 'Baixado, mais ou menos' : 'Baixado')}</div>`}${d.estado === 'erro' ? `<b role="alert">${esc(d.erro)}</b>` : ''}<span class="barra g"><i style="width:${pct(d)}%"></i></span></div></div>
+    ${d.estado === 'erro' ? '' : `<div class="lin" style="gap:44px">${d.ativo && d.estado !== 'instalando' ? n(t.falta, 'Tempo que falta') + n(t.vel, 'Velocidade') : n(t.falta, 'Agora')}${n(t.baixado, d.estimado ? 'Baixado, mais ou menos' : 'Baixado')}</div>`}${d.estado === 'erro' ? `<b role="alert">${esc(d.erro)}</b>` : ''}<span class="barra g ${d.ativo && !d.total || d.estado === 'instalando' ? 'indo' : ''}"><i style="width:${pct(d)}%"></i></span></div></div>
     ${resto.length ? `<section class="col g12"><h2>Na fila</h2><div class="lista">${resto.map((x) => { const y = Bib.por[x.id]; return `<div class="li" data-k="${esc(y.id)}"><button class="lin cresce" data-abre="${esc(y.id)}" style="flex-wrap:nowrap;gap:16px">${img(y.capa)}<span class="cresce"><b>${esc(y.nome)}</b><span class="ap" style="display:block">${esc(textoDl(x))}</span></span></button>${x.nosso ? botoesDl(x) : ''}</div>`; }).join('')}</div></section>` : ''}</div></div></div>`;
 }
 const numerosDl = (d) => ({ falta: d.estado === 'instalando' ? 'Instalando' : d.estado === 'erro' ? 'Parou' : !d.total ? 'Preparando' : !d.ativo ? 'Pausado' : falta((d.total - d.baixado) / d.velocidade) || 'Calculando', vel: d.ativo && d.velocidade ? (d.velocidade / 1048576).toFixed(d.velocidade < 10485760 ? 1 : 0).replace('.', ',') + ' MB/s' : '0 MB/s', baixado: d.total ? (tamanho(d.baixado) || '0 MB') + ' de ' + tamanho(d.total) : 'Nada ainda' });
@@ -196,18 +196,29 @@ function certeira(titulo, texto, botaoSim, sim, botaoNao) {
   caixa(esc(titulo), `<p class="fr">${esc(texto)}</p><div class="lin" style="justify-content:flex-end"><button class="bt" data-acao="fechar-cima">${esc(botaoNao || 'Cancelar')}</button><button class="bt p" id="ok">${esc(botaoSim)}</button></div>`, (r) => { const b = r.querySelector('#ok'); b.onclick = () => { fecharCima(); sim(); }; b.focus(); });
 }
 function caixaInstalar(j) {
-  Bib.info = { id: j.id }; pedir('info', j.id); pintarInstalar();
+  Bib.info = { id: j.id, medindo: true }; pedir('info', j.id); pintarInstalar();
 }
+const osso = (l) => `<span class="osso" style="width:${l}px"></span>`; // o lugar de um número que ainda vem
 function pintarInstalar() {
-  const i = Bib.info, j = Bib.por[i.id], cabe = !i.tamanho || !i.livre || i.livre > (i.precisa || i.tamanho), num = (n, r) => `<span class="col"><span class="num" style="font-size:24px">${n}</span><span class="ap">${r}</span></span>`;
-  caixa('Instalar ' + esc(j.nome), `${i.erro ? `<p role="alert">${esc(i.erro)}</p>` : `<div class="lin" style="gap:34px">${num(i.tamanho ? tamanho(i.tamanho) : '…', 'Download')}${num(i.livre ? tamanho(i.livre) : '…', 'Livre no disco')}</div>`}
-    <div class="lin" style="flex-wrap:nowrap"><span class="cresce corta" title="${esc(i.pasta)}">${esc(i.pasta || '…')}</span><button class="bt" id="pasta">${ic('folder', 16)}Mudar pasta</button></div>
-    ${cabe ? '' : '<p role="alert">Falta espaço neste disco. São precisos ' + tamanho(i.precisa || i.tamanho) + ' livres para instalar.</p>'}
-    <div class="lin" style="justify-content:flex-end">${i.erro ? '<button class="bt p" id="ok">Tentar de novo</button>' : `<button class="bt p" id="ok" ${i.pasta && i.tamanho && cabe ? '' : 'disabled'}>Instalar</button>`}</div>`, (r) => {
+  const i = Bib.info, j = Bib.por[i.id], cabe = !i.tamanho || !i.livre || i.livre > (i.precisa || i.tamanho), num = (n, r, l = 0) => `<span class="col" style="gap:3px;min-width:${l}px"><span class="num" style="font-size:24px">${n}</span><span class="ap">${r}</span></span>`;
+  caixa('Instalar ' + esc(j.nome), `<div class="lin" style="gap:20px;flex-wrap:nowrap;align-items:stretch">${img(j.capa) ? `<span class="capa instala" data-voa>${img(j.capa)}</span>` : ''}<div class="col cresce" style="gap:16px;min-width:0;justify-content:center">
+    ${i.erro ? `<p role="alert">${esc(i.erro)}</p>` : `<div class="lin" style="gap:34px">${num(i.tamanho ? `<span class="chega">${tamanho(i.tamanho)}</span>` : osso(96), i.tamanho ? 'Download' : `<span class="lin g8" role="status"><i class="roda"></i>Vendo o tamanho</span>`, 128)}${num(i.livre ? tamanho(i.livre) : osso(84), 'Livre no disco')}</div>`}
+    <div class="lin" style="flex-wrap:nowrap"><span class="cresce corta" title="${esc(i.pasta)}">${i.pasta ? esc(i.pasta) : osso(150)}</span><button class="bt" id="pasta">${ic('folder', 16)}Mudar pasta</button></div>
+    ${cabe ? '' : '<p role="alert">Falta espaço neste disco. São precisos ' + tamanho(i.precisa || i.tamanho) + ' livres para instalar.</p>'}</div></div>
+    <div class="lin" style="justify-content:flex-end">${i.erro ? '<button class="bt p" id="ok">Tentar de novo</button>' : `<button class="bt p" id="ok" ${i.pasta && cabe ? '' : 'disabled'}>${ic('download-simple', 16)}Instalar</button>`}</div>`, (r) => {
     r.querySelector('#pasta').onclick = () => mandar('jogo', { acao: 'escolher-pasta', id: j.id });
-    r.querySelector('#ok').onclick = () => { if (i.erro) return caixaInstalar(j); fecharCima(); pedir('instalar', j.id, true); aviso(j.nome + ' entrou nos downloads', 'Ver', () => ir('downloads'), 'downloads'); };
+    r.querySelector('#ok').onclick = () => { if (i.erro) return caixaInstalar(j); voar(r.querySelector('[data-voa]')); fecharCima(); pedir('instalar', j.id, true); aviso(j.nome + ' entrou nos downloads', 'Ver', () => ir('downloads'), 'downloads'); };
   });
 }
+// A capa voa até Downloads, no menu: mostra para onde o jogo foi
+function voar(de) {
+  const ate = $('#abas [data-ir=downloads]'); if (!de || !ate || !ate.offsetWidth || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const a = de.getBoundingClientRect(), b = ate.getBoundingClientRect(), c = de.cloneNode(true); c.removeAttribute('data-voa'); c.className = 'capa voando'; c.style.cssText = `left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px`; $('#app').appendChild(c);
+  const x = b.left + b.width / 2 - a.left - a.width / 2, y = b.top + b.height / 2 - a.top - a.height / 2;
+  c.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${x * .45}px,${y * .45 - 60}px) scale(.6)`, opacity: 1, offset: .5 }, { transform: `translate(${x}px,${y}px) scale(.12)`, opacity: .3 }], { duration: 620, easing: 'cubic-bezier(.4,0,.3,1)' }).onfinish = () => { c.remove(); ate.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.22)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'ease-out' }); };
+}
+// Olhou um jogo que não tem: o tamanho já vai sendo perguntado, para a janela de instalar abrir pronta
+const antecipados = new Set(); function antecipar(id) { const j = Bib.por[id]; if (!j || !j.direta || j.instalado || antecipados.has(id) || baixandoDe(id)) return; antecipados.add(id); mandar('jogo', { acao: 'info-antes', id }); }
 function nomeColecao(c, comJogo) {
   caixa(c ? 'Mudar o nome' : 'Nova coleção', `<label class="campo" style="height:48px"><input id="nome" maxlength="60" value="${c ? esc(c.nome) : ''}" placeholder="Para jogar no sofá" aria-label="Nome da coleção" autocomplete="off"></label><div class="lin" style="justify-content:flex-end"><button class="bt p" id="ok">${c ? 'Guardar' : 'Criar'}</button></div>`, (r) => {
     const n = r.querySelector('#nome'), ok = () => { const v = n.value.trim(); if (!v) return n.focus(); if (c) c.nome = v; else { const novo = { id: 'c' + Date.now().toString(36), nome: v, jogos: comJogo ? [comJogo] : [] }; Bib.listas.colecoes.push(novo); if (!comJogo) Bib.f = { ...Bib.f, filtro: 'todos', colecao: novo.id }; } gravarListas(); fecharCima(); desenhar(); };
@@ -217,7 +228,7 @@ function nomeColecao(c, comJogo) {
 function itensDaColecao(c) {
   return [['pencil-simple', 'Mudar o nome', () => nomeColecao(c)], ['trash', 'Apagar coleção', () => { const i = Bib.listas.colecoes.indexOf(c); Bib.listas.colecoes.splice(i, 1); if (Bib.f.colecao === c.id) Bib.f.colecao = ''; gravarListas(); desenhar(); aviso(c.nome + ' foi apagada. Os jogos continuam na biblioteca.', 'Desfazer', () => { Bib.listas.colecoes.splice(i, 0, c); gravarListas(); desenhar(); }); }]];
 }
-function abrirJogo(id) { pedir('arte', id); mandar('jogo', { acao: 'sobre', id }); ir('jogo', '', id); }
+function abrirJogo(id) { antecipar(id); pedir('arte', id); mandar('jogo', { acao: 'sobre', id }); ir('jogo', '', id); }
 
 // Bib.jogos: um por jogo, para mostrar. Bib.todos: cada versão. Bib.por acha qualquer uma pelo número.
 function receberJogos(l) {
@@ -390,7 +401,7 @@ const RECEBE_BIB = {
   saves: (m) => { Bib.saves[m.id] = m; if (E.tela === 'jogo') desenhar(); },
   nuvens: (m) => { for (const k of Object.keys(Bib.ocupado)) if (k.startsWith('nuvem')) solta(k); Bib.nuvens = m; for (const k in Bib.saves) Bib.saves[k].pasta = m.pasta; desenhar(); if (E.tela === 'jogo') mandar('jogo', { acao: 'sobre', id: Bib.jogo }); },
   avisar: (m) => m.leva ? aviso(m.texto, m.parte ? 'Entrar' : 'Ver', () => ir(m.leva, m.parte), m.leva) : aviso(m.texto),
-  info: (m) => { solta('info' + m.id); if (!Bib.info || Bib.info.id !== m.id || !$('#pasta')) return; Bib.info = { ...m, tamanho: m.tamanho < 0 ? Bib.info.tamanho : m.tamanho, precisa: m.tamanho < 0 ? Bib.info.precisa : m.precisa, erro: m.tamanho < 0 ? Bib.info.erro : m.erro }; pintarInstalar(); },
+  info: (m) => { solta('info' + m.id); if (!Bib.info || Bib.info.id !== m.id || !$('#pasta')) return; Bib.info = { ...m, tamanho: m.tamanho < 0 ? Bib.info.tamanho : m.tamanho, precisa: m.tamanho < 0 ? Bib.info.precisa : m.precisa, medindo: m.tamanho < 0 ? Bib.info.medindo : m.medindo, erro: m.tamanho < 0 ? Bib.info.erro : m.erro }; pintarInstalar(); },
   fim: (m) => solta(m.acao || ''),
   'nao-fechou': (m) => { solta('parar' + m.id); const j = Bib.por[m.id]; if (j) aviso(j.nome + ' não fechou', 'Forçar', () => pedir('parar-forca', m.id)); }
 };

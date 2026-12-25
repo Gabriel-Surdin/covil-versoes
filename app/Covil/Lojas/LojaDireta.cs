@@ -44,6 +44,28 @@ abstract class LojaDireta
     public abstract Task<bool> Sincronizar(Action novidade);            // o que a conta tem hoje
     public abstract Dictionary<string, Posse> Instalados();
     public abstract Task<(long Baixa, long Precisa)> Tamanho(string id); // tamanho do download e espaço livre necessário
+    // Perguntar o tamanho leva segundos na Epic e na Prime: a resposta fica guardada por 7 dias, e dois pedidos juntos viram um
+    static readonly string GuardaMedidas = Path.Combine(Dados.Pasta, "tamanhos-lojas.json"); static Dictionary<string, long[]> medidas; static readonly Dictionary<string, Task<(long, long)>> medindo = new();
+    string ChaveMedida(string id) => GetType().Name + ":" + id;
+    public (long Baixa, long Precisa) MedidaGuardada(string id)
+    {
+        lock (medindo)
+        {
+            if (medidas == null) try { medidas = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, long[]>>(File.ReadAllText(GuardaMedidas)); } catch { } medidas ??= new();
+            return medidas.TryGetValue(ChaveMedida(id), out var m) && m?.Length == 3 && DateTimeOffset.UtcNow.ToUnixTimeSeconds() - m[2] < 7 * 86400 ? (m[0], m[1]) : (0, 0);
+        }
+    }
+    public async Task<(long Baixa, long Precisa)> Medida(string id)
+    {
+        var g = MedidaGuardada(id); if (g.Baixa > 0) return g; string k = ChaveMedida(id); Task<(long, long)> t; var r = Stopwatch.StartNew();
+        lock (medindo) if (!medindo.TryGetValue(k, out t)) medindo[k] = t = Task.Run(() => Tamanho(id));
+        try
+        {
+            var m = await t; lock (medindo) { medidas[k] = new[] { m.Item1, m.Item2, DateTimeOffset.UtcNow.ToUnixTimeSeconds() }; try { File.WriteAllText(GuardaMedidas, System.Text.Json.JsonSerializer.Serialize(medidas)); } catch { } }
+            Dados.Log("tamanho pela " + Nome + ": " + r.ElapsedMilliseconds + " ms"); return m;
+        }
+        finally { lock (medindo) if (medindo.TryGetValue(k, out var x) && x == t) medindo.Remove(k); }
+    }
     public virtual Task ConferirAtualizacoes() => Task.CompletedTask;
     public abstract Task Baixar(Tarefa t, CancellationToken parar);     // baixa e instala; continua de onde parou
     public abstract void LimparDownload(Tarefa t);

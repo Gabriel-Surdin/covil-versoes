@@ -98,7 +98,7 @@ sealed class Prime : LojaDireta
     static string Destino(Tarefa t) => Path.Combine(t.Pasta, NomeDePasta(t.Nome, t.Numero));
     public override async Task Baixar(Tarefa t, CancellationToken parar)
     {
-        if (!t.Atualizar && t.Total == 0) { t.Total = (await Tamanho(t.Numero)).Item1; t.Nova = !Directory.Exists(Destino(t)); }
+        if (!t.Atualizar && t.Total == 0) { t.Total = (await Medida(t.Numero)).Baixa; t.Nova = !Directory.Exists(Destino(t)); }
         string motivo = ""; bool acabou = false; var antes = (string)Instalado(t.Numero)?["version"];
         void Linha(string l)
         {

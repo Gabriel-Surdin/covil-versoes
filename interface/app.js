@@ -84,7 +84,7 @@ function desenhar() {
   const html = TELAS[E.tela]();
   if (ultima === aqui2) { if (html !== ultimoHtml) trocar(pag, html); } // nada mudou nesta tela: não mexe
   else {
-    const mesma = ultima.startsWith('loja') && aqui2.startsWith('loja'); if (mesma) trocar(pag, html); else pag.innerHTML = html; ultima = aqui2; // trocar de aba na Loja não refaz o topo
+    const mesma = ultima.startsWith('loja') && aqui2.startsWith('loja'); if (mesma) trocar(pag, html); else pag.innerHTML = vivo(html); ultima = aqui2; // trocar de aba na Loja não refaz o topo
     if ($('.rola')) $('.rola').scrollTop = lugar[aqui2] || 0;
     for (const t of document.querySelectorAll('#pag .trilho')) t.scrollLeft = lugar['>' + t.dataset.fila] || 0;
     if (!mesma && !$('#cima').firstChild) r.focus({ preventScroll: true });
@@ -155,6 +155,7 @@ function caixa(titulo, corpo, ligar) {
   if (!$('.caixa').contains(document.activeElement)) { $('.caixa').tabIndex = -1; $('.caixa').focus({ preventScroll: true }); }
   ligar($('.caixa'));
 }
+document.addEventListener('mouseover', (e) => { const s = e.target.closest('[data-instala],[data-jogo=instalar]'); if (s) antecipar(s.dataset.instala || s.dataset.id); });
 let deOnde = null; // quem abriu recebe o teclado de volta
 function fecharCima() { if (!$('#cima').firstChild) return; E.busca = null; $('#cima').innerHTML = ''; (deOnde && deOnde.isConnected ? deOnde : $('#app')).focus({ preventScroll: true }); deOnde = null; }
 function menu(x, y, titulo, itens) {

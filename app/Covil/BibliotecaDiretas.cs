@@ -180,6 +180,7 @@ sealed partial class Biblioteca
             {
                 case "arte": Arte(id, UrlDaArte(o, true), true); break;
                 case "info": _ = Info(id, o.Loja, o.Item.Id); break;
+                case "info-antes": if (Direto(o) && o.Posse == null && !antecipando) _ = Antecipar(o.Loja, o.Item.Id); break;
                 case "instalar" when !Direto(o):
                     if (!o.Loja.Pedir("instalar", o.Item)) { Fim("instalar" + id); Avisar("Não encontrei " + o.Loja.Programa + " neste PC"); }
                     break;
@@ -218,17 +219,21 @@ sealed partial class Biblioteca
         return true;
     }
 
-    // Tamanho, pasta e espaço livre, para a pergunta antes de instalar
+    // A pessoa está olhando um jogo que não tem: pergunta o tamanho antes de ela clicar em instalar. Um por vez
+    bool antecipando;
+    async Task Antecipar(LojaDireta loja, string numero) { antecipando = true; try { await loja.Medida(numero); } catch (Exception e) { Dados.Log("tamanho antes: " + e.Message); } finally { antecipando = false; } }
+
+    // Tamanho, pasta e espaço livre, para a pergunta antes de instalar. O que o PC sabe vai na hora; o tamanho chega depois
     async Task Info(string id, LojaDireta loja, string numero)
     {
-        long tam = 0, precisa = 0; string erro = "";
-        try { (tam, precisa) = await Task.Run(() => loja.Tamanho(numero)); } catch (Exception e) { Dados.Log("info " + id + ": " + e.Message); erro = e is HttpRequestException or TaskCanceledException ? "Não consegui falar com a " + loja.Nome + " agora" : e.Message; }
+        var (tam, precisa) = loja.MedidaGuardada(numero); string erro = ""; MandarInfo(id, tam, "", precisa, tam == 0); if (tam > 0) return;
+        try { (tam, precisa) = await loja.Medida(numero); } catch (Exception e) { Dados.Log("info " + id + ": " + e.Message); erro = e is HttpRequestException or TaskCanceledException ? "Não consegui falar com a " + loja.Nome + " agora" : e.Message; }
         MandarInfo(id, tam, erro, precisa);
     }
-    void MandarInfo(string id, long tamanho, string erro, long precisa = 0)
+    void MandarInfo(string id, long tamanho, string erro, long precisa = 0, bool medindo = false)
     {
         string p = Ajustes.PastaDosJogos; long livre = 0; try { livre = new DriveInfo(Path.GetPathRoot(p)!).AvailableFreeSpace; } catch { }
-        janela.Enviar(new { tipo = "info", id, tamanho, precisa, pasta = p, livre, erro });
+        janela.Enviar(new { tipo = "info", id, tamanho, precisa, pasta = p, livre, erro, medindo });
     }
 
     void EscolherPasta(string id)
