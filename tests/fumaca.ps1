@@ -211,6 +211,11 @@ try {
   $b2 = $r2[0] | ConvertFrom-Json; Exige ($b2.id -eq 7 -and $b2.dados.jogos[0].id -eq 'steam:620' -and $b2.dados.jogos[0].instalado -and $b2.dados.jogos[0].capa -like 'data:image/jpeg*' -and $b2.dados.jogos[0].capa.Length -lt 56000) 'busca pela ponte, com capa pequena'
   Exige (($r2[1] | ConvertFrom-Json).erro -match 'encontrei' -and ($r2[2] | ConvertFrom-Json).erro -match 'desconhecido' -and ($r2[3] | ConvertFrom-Json).ok -eq $false -and ($r2[4] | ConvertFrom-Json).ok) 'pedido errado recebe um erro claro e não derruba a conversa'
   $ar = $r2[5] | ConvertFrom-Json; Exige ($ar.ok -and $ar.dados.jogo -eq 'steam:620' -and $ar.dados.arte -like 'data:image/jpeg*') "a arte larga vai pela ponte ($([int]($ar.dados.arte.Length / 1024)) KB)"; Exige (($r2[6] | ConvertFrom-Json).erro -match 'Nenhum jogo') 'voltar sem jogo aberto explica'
+  # o lado da Ilhota de verdade: o mesmo arquivo que vai dentro dela
+  dotnet publish "$PSScriptRoot\ponte\Ponte.csproj" -c Release -o "$g\ponte" | Out-Null; Exige ($LASTEXITCODE -eq 0) 'o lado da Ilhota compila'
+  $il = (& "$g\ponte\PonteTeste.exe" 12 entrar arte:steam:620 buscar:portal voltar abrir:biblioteca) -join "`n"; Diz $il.Substring(0, [Math]::Min(1500, $il.Length))
+  Exige ($il -match '"instalado":true,"nome":"Covil","ligado":true,"resumo":\{' -and $il -match 'jogosArte\(\{"jogo":"steam:620","arte":"data:image/jpeg;base64\(' -and $il -match 'jogosBusca\("portal",\{"jogos":\[\{"id":"steam:620"') 'a Ilhota recebe os jogos, a arte e a busca'
+  Exige ($il -match 'jogosErro\(\{"pedido":"voltar".*Nenhum jogo' -and $il -match 'feito abrir') 'e explica o que não dá para fazer'
   Start-Sleep 3; $h = [J]::Achar((Get-Process Covil | Select-Object -First 1).Id); Exige ([J]::IsWindowVisible($h)) 'a ponte traz a janela do Covil'
   Exige (Espera 'loja: 8 jogos com pre' $n 30) 'baixou os preços da Loja'; Real 'loja'
   Exige (Espera 'avulso achado: Meu Jogo' 0 5) 'a pasta de avulsos entrou na biblioteca, com o nome limpo'; Real 'novo'
@@ -232,7 +237,8 @@ try {
   Start-Process $exe '--ir downloads'; Exige (Espera 'pedido da barra: --ir downloads' 0 10) 'uma opção da lista chega ao Covil aberto'; Start-Sleep 2; Foto '44b-pedido'; $m = (Linhas).Count; Start-Process $exe '--jogar "avulso:nao-existe"'; Start-Sleep 2; Exige (@((Linhas)[$m..9999] -match 'abriu:').Count -eq 0) 'e um jogo que não existe não abre nada'
   Real 'bandeja'; Start-Sleep 2; Foto '37-bandeja'; Tecla '{DOWN}'; Start-Sleep 1; Foto '37b-bandeja'; Tecla '{ESC}'
   $o = Start-Process "$g\cliente.exe" 'ouvir 25' -PassThru -WindowStyle Hidden -RedirectStandardOutput "$g\eventos.txt"; Start-Sleep 2
-  JogaPortal; Exige (Espera 'save guardado: Portal 2' $n 30) 'guardou o save sozinho ao fechar o jogo'
+  $pi = Start-Process "$g\ponte\PonteTeste.exe" '40' -RedirectStandardOutput "$g\ilhota.txt" -PassThru -WindowStyle Hidden
+  JogaPortal; Exige (Espera 'save guardado: Portal 2' $n 30) 'guardou o save sozinho ao fechar o jogo'; $pi.WaitForExit(50000) | Out-Null; $it = Get-Content "$g\ilhota.txt" -Raw -Encoding UTF8; Exige ($it -match '"jogando":\{"id":"steam:620"' -and $it -match '"jogandoDesde":"20' -and $it.LastIndexOf('"jogando":null') -gt $it.LastIndexOf('"jogando":{')) 'a Ilhota vê o jogo abrir, há quanto tempo, e fechar'
   Start-Sleep 2; [IO.File]::WriteAllText("$sv\a.sav", 'dois!'); $m = (Linhas).Count; JogaPortal; Exige (Espera 'save guardado: Portal 2' $m 30) 'guardou a versão nova'
   $m = (Linhas).Count; JogaPortal; Start-Sleep 8; Exige (@(Get-ChildItem "$nv\Portal 2" -Filter *.zip).Count -eq 2) 'sem mudança, não guarda repetido'
   $o.WaitForExit(30000) | Out-Null; $ev = Get-Content "$g\eventos.txt" -Raw -Encoding UTF8; Exige ($ev -match '"evento":"jogo-abriu","dados":\{"id":"steam:620","nome":"Portal 2"' -and $ev -match 'jogo-fechou') 'a ponte avisa quando um jogo abre e fecha'
