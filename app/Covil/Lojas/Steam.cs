@@ -129,6 +129,20 @@ static class Steam
         catch { return 0; }
     }
 
+    // Quem abre o jogo por outro programa precisa da Steam já aberta e com a conta dentro
+    public static void Acordar()
+    {
+        string exe = Path.Combine(Pasta, "steam.exe"); if (Pasta == "" || !File.Exists(exe) || Pronta()) return;
+        var l = Process.GetProcessesByName("steam"); if (l.Length == 0) Process.Start(new ProcessStartInfo(exe, "-silent") { UseShellExecute = true })?.Dispose(); foreach (var p in l) p.Dispose();
+        for (int i = 0; i < 90; i++) { Thread.Sleep(1000); if (Pronta()) { Thread.Sleep(2000); return; } }
+        throw new Exception("A Steam ainda não terminou de abrir. Entre nela e tente de novo");
+    }
+    static bool Pronta()
+    {
+        try { using var k = Registry.CurrentUser.OpenSubKey(Chave + "\\ActiveProcess"); if (k?.GetValue("pid") is not int pid || pid == 0 || k.GetValue("ActiveUser") is not int u || u == 0) return false; using var p = Process.GetProcessById(pid); return p.ProcessName.Equals("steam", StringComparison.OrdinalIgnoreCase); }
+        catch { return false; }
+    }
+
     public static bool Pedir(string acao, int id = 0)
     {
         string url = acao switch

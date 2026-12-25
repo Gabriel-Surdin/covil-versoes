@@ -40,7 +40,25 @@ const ajusteAvulsos = () => { const n = Bib.todos.filter(avulso).length; return 
   ${linha('Um jogo que está em outro lugar', n ? (n === 1 ? '1 jogo' : n + ' jogos') + ' de fora das lojas na Biblioteca' : '', `<button class="bt" data-jogo="avulso-escolher" ${Bib.ocupado['avulso-escolher'] ? 'disabled' : ''}>${ic('plus', 16)}Adicionar jogo</button>`)}</div>
   <span class="ap">Ponha cada jogo numa pasta só dele, dentro dessa, e ele aparece sozinho na Biblioteca.</span>`; };
 
+// ---------- abrir com outro programa (SKSE, SMAPI, gerenciador de mods) ----------
+let abreCom = null; // a caixa aberta: { id, opcoes, atual }
+function abrirCom(j) { abreCom = { id: j.id }; pintarCom(); mandar('jogo', { acao: 'abrir-com', id: j.id }); }
+function pintarCom() {
+  const c = abreCom, j = Bib.por[c.id]; if (!j) return;
+  const op = (n, nome, sub) => `<button class="linha" role="radio" aria-checked="${c.atual === n}" data-com="${n}"><span><b class="corta" data-dado>${esc(nome)}</b>${sub ? `<small class="corta" data-dado>${esc(sub)}</small>` : ''}</span>${c.atual === n ? ic('check', 18) : ''}</button>`;
+  const esp = Bib.ocupado['abrir-com-escolher' + c.id];
+  caixa('Abrir ' + esc(j.nome) + ' com', `<div class="col" role="radiogroup" aria-label="Programa que abre o jogo" style="overflow-y:auto">${op(-1, 'Original', '')}${c.opcoes ? c.opcoes.map((o, i) => op(i, o.nome, o.arquivo)).join('') : `<span class="ap lin g8" role="status" style="padding:10px 14px"><i class="roda"></i>Procurando na pasta do jogo</span>`}</div><div><button class="bt" id="outro" ${esp ? 'disabled' : ''}>${ic('folder', 16)}${esp ? 'Escolhendo…' : 'Escolher programa'}</button></div>`, (r) => {
+    r.querySelectorAll('[data-com]').forEach((b) => { b.onclick = () => { const n = +b.dataset.com; mandar('jogo', { acao: 'abrir-com-usar', id: c.id, n }); comFeito(c.id, n < 0 ? '' : c.opcoes[n].nome); }; });
+    r.querySelector('#outro').onclick = () => { pedir('abrir-com-escolher', c.id); pintarCom(); };
+  });
+}
+function comFeito(id, nome) { const j = Bib.por[id]; if (abreCom && $('.caixa [data-com]')) fecharCima(); abreCom = null; if (!j) return; j.com = nome; aviso(nome ? `O Jogar agora abre ${j.nome} pelo ${nome}` : `O Jogar abre ${j.nome} pelo original`); desenhar(); }
+
 const RECEBE_AVISOS = {
+  'abrir-com': (m) => { if (!abreCom || abreCom.id !== m.id || !$('.caixa [data-com]')) return; abreCom = m; pintarCom(); },
+  'abrir-com-feito': (m) => comFeito(m.id, m.nome),
+  'faz-parte': (m) => certeira(`Usar o ${m.programa} para abrir ${m.nome}?`, 'Ele fica na pasta desse jogo, então não entra na Biblioteca como outro. Se usar, o Jogar passa a abrir por ele.', 'Usar', () => { mandar('jogo', { acao: 'abrir-com-parte', id: m.id }); comFeito(m.id, m.programa); }),
+  'sem-abrir-com': (m) => certeira('Não achei o ' + m.programa, `Ele abria ${m.nome}, mas não está mais onde estava.`, 'Abrir pelo original', () => { mandar('jogo', { acao: 'abrir-com-usar', id: m.id, n: -1 }); if (Bib.por[m.id]) Bib.por[m.id].com = ''; pedir('jogar', m.id); }),
   noticias: (m) => { Av.noticias = m.itens; if (E.tela === 'inicio') desenhar(); },
   novidades: (m) => { Av.news[m.app] = m; if (appDaTela() === m.app) desenhar(); },
   avulso: (m) => caixaAvulso(m.nome),

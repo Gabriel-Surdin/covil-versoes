@@ -69,7 +69,7 @@ sealed partial class Biblioteca
             l.Add(new
             {
                 console = rom?.Console.Curto ?? "", consoleNome = rom?.Console.Nome ?? "", nuvem = rom?.Nuvem ?? false,
-                id, nome = o.Item.Nome, loja = o.Loja.Nome, direta = Direto(o), programa = o.Item.Fora != "" && o.Posse == null ? "o app da Epic" : o.Loja.Programa, instalado = o.Posse != null, tamanho = Tamanho(o.Posse), minutos = (int)(t?.Minutos ?? 0), ultima = t?.Ultima ?? 0,
+                id, nome = o.Item.Nome, loja = o.Loja.Nome, com = NomeCom(id), direta = Direto(o), programa = o.Item.Fora != "" && o.Posse == null ? "o app da Epic" : o.Loja.Programa, instalado = o.Posse != null, tamanho = Tamanho(o.Posse), minutos = (int)(t?.Minutos ?? 0), ultima = t?.Ultima ?? 0,
                 estudio = o.Item.Estudio, ano = o.Item.Ano, capa = Arte(id, UrlDaArte(o, false), false), larga = File.Exists(Caminho(id, true)) ? Endereco(id, true) : ""
             });
         }
@@ -123,7 +123,7 @@ sealed partial class Biblioteca
                 if (aberto && rodandoDireta == "") { rodandoDireta = id; abrindoDireta = ""; contadoAte = DateTime.Now; Dados.Log("abriu: " + id); Abriu(id); Contar(id); MandarRodando(); }
                 else if (aberto) { if (DateTime.Now - contadoAte > TimeSpan.FromMinutes(1)) Contar(id); }
                 else if (rodandoDireta != "") { Contar(id); rodandoDireta = ""; Dados.Log("fechou: " + id); Fechou(id); MandarRodando(); Mandar(); }
-                else if (preparando == "" && DateTime.Now - abriuEm > TimeSpan.FromSeconds(outros.GetValueOrDefault(id).Posse?.Abrir is { Length: > 0 } ? 120 : 60)) { abrindoDireta = ""; MandarRodando(); }
+                else if (preparando == "" && DateTime.Now - abriuEm > TimeSpan.FromSeconds(outros.GetValueOrDefault(id).Posse?.Abrir is { Length: > 0 } || Com.ContainsKey(id) ? 120 : 60)) { abrindoDireta = ""; MandarRodando(); }
             });
         });
     }
@@ -185,6 +185,7 @@ sealed partial class Biblioteca
                     if (!o.Loja.Pedir("instalar", o.Item)) { Fim("instalar" + id); Avisar("Não encontrei " + o.Loja.Programa + " neste PC"); }
                     break;
                 case "instalar": if (o.Posse == null) baixador.Adicionar(id, o.Item.Nome, Ajustes.PastaDosJogos); break;
+                case "jogar" when !Classico(id) && SumiuCom(id): break;
                 case "jogar":
                     janela.NaTela(async () =>
                     {
@@ -193,7 +194,8 @@ sealed partial class Biblioteca
                         {
                             if (Classico(id) && rodandoDireta != "" && Classico(rodandoDireta)) throw new Exception("Feche o clássico que está aberto primeiro");
                             if (baixador.De(id)?.Estado is "baixando" or "instalando") throw new Exception("O jogo está sendo atualizado");
-                            await o.Loja.Jogar(o.Item.Id, o.Posse ?? throw new Exception("O jogo não está instalado"));
+                            if (!Classico(id) && o.Posse != null && Com.TryGetValue(id, out var exe)) { AbrirPrograma(exe, 0); Dados.Log("abriu com " + Path.GetFileName(exe) + ": " + id); }
+                            else await o.Loja.Jogar(o.Item.Id, o.Posse ?? throw new Exception("O jogo não está instalado"));
                         }
                         catch (OperationCanceledException) { if (abrindoDireta == id) abrindoDireta = ""; janela.Enviar(new { tipo = "rodando", id = "", abrindo = "-" }); MandarRodando(); }
                         catch (Exception e)

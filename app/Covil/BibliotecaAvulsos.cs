@@ -19,7 +19,7 @@ sealed partial class Biblioteca
                 janela.NaTela(() =>
                 {
                     using var d = new OpenFileDialog { Title = "Escolha o programa do jogo", Filter = "Programas (*.exe)|*.exe", CheckFileExists = true };
-                    try { if (d.ShowDialog(janela) == DialogResult.OK) janela.Enviar(new { tipo = "avulso", nome = avulsos.Escolher(d.FileName, PastasDeJogos()) }); } catch (Exception e) { Avisar(e.Message); }
+                    try { if (d.ShowDialog(janela) == DialogResult.OK && !FazParte(Path.GetFullPath(d.FileName))) janela.Enviar(new { tipo = "avulso", nome = avulsos.Escolher(d.FileName, PastasDeJogos()) }); } catch (Exception e) { Avisar(e.Message); }
                     Fim("avulso-escolher");
                 });
                 return true;

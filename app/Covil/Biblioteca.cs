@@ -82,7 +82,7 @@ sealed partial class Biblioteca
     void Bater()
     {
         if (!janela.Visible && ++volta % 4 != 0) return;
-        int r = Steam.Rodando();
+        OlharCom(); int r = Steam.Rodando(); if (r == 0 && comAberto) r = comId;
         if (r != rodando || abrindo != 0 && (r == abrindo || DateTime.Now - abrindoDesde > TimeSpan.FromSeconds(45)))
         {
             int antes = rodando; rodando = r; abrindo = 0;
@@ -137,7 +137,7 @@ sealed partial class Biblioteca
             bool capa = Imagem(j.Id, false);
             l.Add(new
             {
-                id = "steam:" + j.Id, nome, loja = "Steam", instalado = j.Inst?.Pronto == true, tamanho = j.Inst?.Tamanho ?? 0, minutos = j.Minutos, ultima = j.Ultima,
+                id = "steam:" + j.Id, nome, loja = "Steam", com = NomeCom("steam:" + j.Id), instalado = j.Inst?.Pronto == true, tamanho = j.Inst?.Tamanho ?? 0, minutos = j.Minutos, ultima = j.Ultima,
                 estudio = f?.Estudio ?? "", ano = f?.Ano ?? 0, capa = capa ? Url(j.Id, false) : "", larga = File.Exists(SteamCatalogo.Caminho(j.Id, true)) ? Url(j.Id, true) : ""
             });
             ordem.Add(j.Id); cartoes.Add(new Cartao("steam:" + j.Id, nome, "steam", j.Inst?.Pronto == true, j.Minutos, j.Ultima, SteamCatalogo.Caminho(j.Id, false)));
@@ -182,6 +182,7 @@ sealed partial class Biblioteca
         string acao = (string)m["acao"]; int id = Numero((string)m["id"]);
         if (PedidoClassico(acao, (string)m["id"] ?? "", m)) return;
         if (PedidoExtra(acao, (string)m["id"] ?? "", m)) return;
+        if (PedidoAbrirCom(acao, (string)m["id"] ?? "", m)) return;
         if (PedidoAvulso(acao, (string)m["id"] ?? "", m)) return;
         if (PedidoDireta(acao, (string)m["id"] ?? "", m)) return;
         if (acao is not ("conectar" or "sair-da-conta" or "atualizar" or "downloads") && !jogos.ContainsKey(id)) return;
@@ -191,6 +192,8 @@ sealed partial class Biblioteca
             case "sair-da-conta": SteamConta.Sair(); _ = Ler(); break;
             case "atualizar": janela.NaTela(async () => { if (SteamConta.Conectada) await SteamConta.Entrar(janela, false); bool chegou = SteamConta.Respondeu; await Ler(); Fim("atualizarsteam"); Avisar(SteamConta.PrecisaEntrar ? "A Steam pediu para entrar de novo" : chegou ? "Biblioteca em dia" : "Não consegui falar com a Steam agora"); }); break;
             case "arte": Imagem(id, true); break;
+            case "jogar" when SumiuCom("steam:" + id): break;
+            case "jogar" when Com.TryGetValue("steam:" + id, out var exe): JogarCom(id, exe); break;
             case "jogar":
                 if (Steam.Pedir("jogar", id)) { abrindo = id; abrindoDesde = DateTime.Now; MandarRodando(); } else SemSteam(acao, id); break;
             case "instalar": if (Steam.Pedir("instalar", id)) { } else SemSteam(acao, id); break;

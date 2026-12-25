@@ -8,7 +8,7 @@ const Bib = {
 try { Object.assign(Bib.ordemDesejos, JSON.parse(localStorage.getItem('desejos') || '{}')); } catch { }
 const ORDENS = { recentes: 'Jogados há pouco', nome: 'Nome', horas: 'Mais horas', tamanho: 'Espaço em disco' };
 // O que demora mostra na hora que começou; o app avisa quando termina ("fim"), e o tempo limite evita botão preso
-const DEMORA = { conectar: 600, atualizar: 90, instalar: 10, desinstalar: 6, parar: 20, downloads: 4, info: 40, produto: 30, resgatar: 3, comprar: 3, nuvem: 300, 'save-guardar': 120, 'save-voltar': 300, verificar: 4, 'ver-na-loja': 4, 'avulso-escolher': 900, 'avulso-pasta': 900, 'classicos-pasta': 900, 'classico-desistir': 4, 'classico-escolher': 900 };
+const DEMORA = { conectar: 600, atualizar: 90, instalar: 10, desinstalar: 6, parar: 20, downloads: 4, info: 40, produto: 30, resgatar: 3, comprar: 3, nuvem: 300, 'save-guardar': 120, 'save-voltar': 300, verificar: 4, 'ver-na-loja': 4, 'avulso-escolher': 900, 'abrir-com-escolher': 900, 'avulso-pasta': 900, 'classicos-pasta': 900, 'classico-desistir': 4, 'classico-escolher': 900 };
 const direta = (id) => !!(Bib.por[id] || {}).direta;
 function pedir(acao, id, certeza) {
   const k = acao + (id || ''), j = Bib.por[id];
@@ -178,6 +178,7 @@ function itensDoJogo(j) {
   it.push(['eye-slash', esc2 ? 'Mostrar na biblioteca' : 'Esconder', () => { const foi = alternar('escondidos', j); aviso(foi ? j.nome + ' foi escondido' : j.nome + ' voltou para a biblioteca', 'Desfazer', () => alternar('escondidos', j)); }]);
   for (const i of j.outras || []) { const o = Bib.por[i]; if (o) it.push(['storefront', 'Usar a versão ' + (['Prime', 'Xbox'].includes(o.loja) ? 'do ' : 'da ') + o.loja, () => usarVersao(o)]); }
   if (Bib.loja.tem && !j.console) it.push(['storefront', 'Ver na Loja', () => pedir('ver-na-loja', j.id)]);
+  if (j.instalado && !j.console && !rod) it.push(['arrow-square-out', j.com ? 'Abrir com: ' + (j.com.length > 20 ? j.com.slice(0, 19) + '…' : j.com) : 'Abrir com…', () => abrirCom(j)]);
   if (j.instalado) it.push(['folder', 'Abrir pasta do jogo', () => pedir('pasta', j.id)]);
   if (j.instalado && j.loja === 'Steam' && !rod) it.push(['shield-check', 'Verificar arquivos', () => pedir('verificar', j.id)]);
   if (avulso(j)) it.push(['pencil-simple', 'Mudar o nome', () => renomearAvulso(j)], ['x', 'Tirar da biblioteca', () => tirarAvulso(j)]);
