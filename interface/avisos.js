@@ -52,7 +52,7 @@ function pintarCom() {
     r.querySelector('#outro').onclick = () => { pedir('abrir-com-escolher', c.id); pintarCom(); };
   });
 }
-function comFeito(id, nome) { const j = Bib.por[id]; if (abreCom && $('.caixa [data-com]')) fecharCima(); abreCom = null; if (!j) return; j.com = nome; aviso(nome ? `O Jogar agora abre ${j.nome} pelo ${nome}` : `O Jogar abre ${j.nome} pelo original`); desenhar(); }
+function comFeito(id, nome) { const j = Bib.por[id]; if (abreCom && $('.caixa [data-com]')) fecharCima(); abreCom = null; if (!j) return; j.com = nome; aviso(nome ? 'O Jogar agora abre pelo ' + nome : 'O Jogar abre pelo original'); desenhar(); }
 
 const RECEBE_AVISOS = {
   'abrir-com': (m) => { if (!abreCom || abreCom.id !== m.id || !$('.caixa [data-com]')) return; abreCom = m; pintarCom(); },
