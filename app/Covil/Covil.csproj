@@ -11,7 +11,7 @@
     <Product>Covil</Product>
     <Company>Gabriel Surdin</Company>
     <Description>Covil</Description>
-    <VersionPrefix>0.11.1</VersionPrefix>
+    <VersionPrefix>0.12.0</VersionPrefix>
     <ApplicationIcon>..\..\interface\icone.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

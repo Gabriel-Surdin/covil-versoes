@@ -28,7 +28,7 @@ sealed partial class Biblioteca
         gratis = new Gratis(m => janela.NaTela(() => janela.Enviar(m)), () => meus.Nomes, (t, x) => janela.NaTela(() => { Aviso?.Invoke(t, x, "gratis"); ponte?.Avisar("gratis", new { titulo = t, texto = x }); }), n => precos?.Achar(n) ?? "");
         try { if (File.Exists(ArquivoTempos)) tempos = JsonSerializer.Deserialize<Dictionary<string, Horas>>(File.ReadAllText(ArquivoTempos)) ?? new(); } catch (Exception e) { Dados.Log("tempos: " + e.Message); }
         baixador = new Baixador(Direta, () => { MandarDownloads(); andamento.Enabled = baixador.Trabalhando; }, t => { _ = Ler(); if (!t.Atualizar) Pronto?.Invoke(t.Nome); });
-        andamento.Tick += (s, e) => { baixador.Medir(); if (janela.Visible) MandarDownloads(); if (ponte?.TemOuvinte == true) ponte.Avisar("download", new { downloads = DownloadsDaPonte() }); andamento.Enabled = baixador.Trabalhando; };
+        andamento.Tick += (s, e) => { baixador.Medir(); if (janela.Visible) MandarDownloads(); else AvisarDownloads(); andamento.Enabled = baixador.Trabalhando; };
     }
 
     async Task LerDiretas()
@@ -97,11 +97,12 @@ sealed partial class Biblioteca
 
     object EstadoDasLojas() => diretas.Where(d => d != avulsos && d != classicos && (d.TemConta || d.Itens.Count > 0 || outros.Values.Any(o => o.Loja == d))).Select(d => new { conta = "", programa = !d.TemConta, chave = d.Chave, nome = d.Nome, conectada = d.Conectada, entrar = d.PrecisaEntrar, quando = d.Quando, total = d.TemConta ? d.Itens.Count : outros.Values.Count(o => o.Loja == d) }).ToList();
 
-    void MandarDownloads() => janela.Enviar(new
+    void AvisarDownloads() { if (ponte?.TemOuvinte == true) ponte.Avisar("download", new { downloads = DownloadsDaPonte() }); }
+    void MandarDownloads() { AvisarDownloads(); janela.Enviar(new
     {
         tipo = "downloads",
         itens = baixador.Fila.OrderByDescending(t => t.Estado is "baixando" or "instalando").Select(t => (object)new { id = t.Id, nosso = true, estado = t.Estado, erro = t.Erro, ativo = t.Estado is "baixando" or "instalando", baixado = t.Baixado, total = t.Total, velocidade = t.Velocidade, atualizacao = t.Atualizar }).Concat(daSteam).ToList()
-    });
+    }); }
 
     // ---- jogo aberto e horas ----
     void BaterDiretas()

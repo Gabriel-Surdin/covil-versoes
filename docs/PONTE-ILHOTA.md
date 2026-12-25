@@ -22,13 +22,15 @@ Feita para a Ilhota. Os dois apps funcionam separados: sem o outro lado, nada mu
 
 | Pedido | Dados que voltam |
 |---|---|
-| `resumo` | `nome`, `versao`, `jogando` (um Jogo ou nulo), `recentes` (até 8 Jogos), `downloads` (lista), `gratisNovos` (número), `desejosNoPreco` (número) |
+| `resumo` | `nome`, `versao`, `jogando` (um Jogo ou nulo), `jogandoDesde` (hora local ou nulo, desde a 0.12.0), `recentes` (até 8 Jogos), `downloads` (lista, com `capa` desde a 0.12.0), `gratisNovos` (número), `desejosNoPreco` (número) |
 | `buscar`, com `q` | `jogos`: até 8. Primeiro os nomes que começam com `q`; entre eles, os instalados e os jogados por último |
 | `jogar`, com `jogo` | vazio. O jogo abre; o evento `jogo-abriu` confirma |
 | `parar`, com `jogo` | vazio. Pede para o jogo fechar com educação; `jogo-fechou` confirma |
 | `instalar`, com `jogo` | vazio. Na Steam, abre a instalação dela. Nas outras, abre a página do jogo no Covil, porque a pasta se escolhe lá |
 | `abrir`, com `tela` e, se for `jogo`, também `jogo` | vazio. Telas: `inicio`, `biblioteca`, `jogo`, `loja`, `gratis`, `downloads`, `ajustes` |
 | `download`, com `jogo` e `acao` | vazio. `acao`: `pausar` ou `continuar`. Só nos downloads com `pausa: true` |
+| `arte`, com `jogo` (desde a 0.12.0) | `jogo` e `arte`: a arte larga, até 1000 px, em `data:image/jpeg`. Vazia se ainda não está no PC: peça de novo depois de um `mudou` |
+| `voltar` (desde a 0.12.0) | vazio. Traz a janela do jogo aberto para a frente |
 | `ouvir` | `protocolo`. A conexão passa a receber eventos |
 
 **Jogo:** `{"id":"steam:292030","nome":"…","loja":"steam","instalado":true,"horas":41.5,"ultima":"2026-12-20T21:10:00","capa":"data:image/jpeg;base64,…"}`
@@ -46,7 +48,7 @@ Formato: `{"v":1,"evento":"jogo-abriu","dados":{…}}`
 | Evento | Dados |
 |---|---|
 | `jogo-abriu`, `jogo-fechou` | `id`, `nome` |
-| `download` | `downloads`, a lista inteira, no máximo 1 por segundo, e só enquanto o Covil baixa algo por conta própria |
+| `download` | `downloads`, a lista inteira, sem `capa`. No máximo 1 por segundo; os da Steam andam mais devagar, no ritmo em que ela anota no PC |
 | `gratis`, `preco` | `titulo`, `texto` |
 | `mudou` | vazio: peça `resumo` de novo |
 
@@ -62,7 +64,7 @@ O Covil já manda os próprios avisos (jogo pronto, grátis novo, desejo no pre�
 
 ## 4. Regras para não atrapalhar
 
-- Conexão `ouvir` só com o painel aberto na aba Jogos. Fechou o painel, feche a conexão. Com jogo aberto, nada de ponte rodando.
+- Uma conexão `ouvir` pode ficar aberta enquanto o Covil estiver aberto: parada, não gasta nada. Não abra o Covil por causa dela, e não redesenhe nada enquanto o jogo cobrir a tela.
 - Limite de tempo em tudo: 1 s para ligar com o Covil aberto e 5 s por resposta. Passou disso, mostre "O Covil não respondeu" com "Tentar de novo".
 - Fora da linha da janela, sempre. A Ilhota não pode travar por causa do Covil.
 - Mostre na hora que o clique valeu ("Abrindo…"). Solte o botão com `jogo-abriu`, com um erro ou depois de 2 min, porque alguns programas de loja demoram.

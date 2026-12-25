@@ -143,7 +143,19 @@ sealed partial class Biblioteca
         byte[] b = SteamCatalogo.Pequena(arquivo, 200); string r = b.Length is > 0 and <= 40 * 1024 ? "data:image/jpeg;base64," + Convert.ToBase64String(b) : ""; lock (capasDaPonte) return capasDaPonte[arquivo] = r;
     }
     string Aberto => rodandoDireta != "" ? rodandoDireta : rodando != 0 ? "steam:" + rodando : "";
-    List<object> DownloadsDaPonte() => baixador.Fila.Select(t => (object)new { id = t.Id, nome = t.Nome, estado = t.Estado, porcento = t.Total > 0 ? (int)Math.Min(100, t.Baixado * 100 / t.Total) : 0, velocidade = t.Velocidade, pausa = true }).Concat(steamBaixando.Select(i => (object)new { id = "steam:" + i.Id, nome = Nome(i.Id), estado = i.Ativo ? "baixando" : "pausado", porcento = i.Total > 0 ? (int)Math.Min(100, i.Baixado * 100 / i.Total) : 0, velocidade = 0L, pausa = false })).ToList();
+    // Primeiro o que anda, depois a fila. A capa só vai no resumo: o aviso sai a cada segundo e tem que ser leve
+    List<object> DownloadsDaPonte(bool comCapa = false)
+    {
+        string C(string id) => comCapa ? CapaPequena(cartoes.FirstOrDefault(c => c.Id == id)?.Capa ?? "") : null; int P(long f, long t) => t > 0 ? (int)Math.Min(100, f * 100 / t) : 0;
+        return baixador.Fila.OrderByDescending(t => t.Estado is "baixando" or "instalando").Select(t => (object)new { id = t.Id, nome = t.Nome, estado = t.Estado, porcento = P(t.Baixado, t.Total), velocidade = t.Velocidade, pausa = true, capa = C(t.Id) })
+            .Concat(steamBaixando.OrderByDescending(i => i.Ativo).Select(i => (object)new { id = "steam:" + i.Id, nome = Nome(i.Id), estado = i.Ativo ? "baixando" : "pausado", porcento = P(i.Baixado, i.Total), velocidade = i.Ativo ? medidas.GetValueOrDefault(i.Id).Vel : 0L, pausa = false, capa = C("steam:" + i.Id) })).ToList();
+    }
+    // Arte larga do jogo; se ainda não está no PC, pede e volta vazia (o aviso "mudou" diz quando chegar)
+    string ArteLarga(string id)
+    {
+        int n = id.StartsWith("steam:") ? Numero(id) : 0; if (n > 0) return Imagem(n, true) ? SteamCatalogo.Caminho(n, true) : ""; if (!outros.TryGetValue(id, out var o)) return "";
+        Arte(id, UrlDaArte(o, true), true); return File.Exists(Caminho(id, true)) ? Caminho(id, true) : "";
+    }
 
     async Task<object> AtenderPonte(string tipo, JsonObject m)
     {
@@ -151,8 +163,8 @@ sealed partial class Biblioteca
         switch (tipo)
         {
             case "resumo":
-                var (abertoAgora, recentes, baixar) = await NoFio(() => (cartoes.FirstOrDefault(c => c.Id == Aberto), Unicos().Where(c => c.Ultima > 0 || c.Instalado).OrderByDescending(c => c.Ultima).Take(8).ToList(), DownloadsDaPonte()));
-                return new { nome = "Covil", versao = Dados.Versao, jogando = abertoAgora == null ? null : ParaPonte(abertoAgora), recentes = recentes.Select(ParaPonte).ToList(), downloads = baixar, gratisNovos = gratis.Quantos(), desejosNoPreco = precos.DesejosNoPreco() };
+                var (abertoAgora, recentes, baixar) = await NoFio(() => (cartoes.FirstOrDefault(c => c.Id == Aberto), Unicos().Where(c => c.Ultima > 0 || c.Instalado).OrderByDescending(c => c.Ultima).Take(8).ToList(), DownloadsDaPonte(true)));
+                return new { nome = "Covil", versao = Dados.Versao, jogando = abertoAgora == null ? null : ParaPonte(abertoAgora), jogandoDesde = abertoAgora == null || jogandoDesde == default ? null : jogandoDesde.ToString("s"), recentes = recentes.Select(ParaPonte).ToList(), downloads = baixar, gratisNovos = gratis.Quantos(), desejosNoPreco = precos.DesejosNoPreco() };
             case "buscar":
                 string q = Chave((string)m["q"]); if (q == "") return new { jogos = Array.Empty<object>() };
                 var achados = await NoFio(() => Unicos().Where(c => Chave(c.Nome).Contains(q)).OrderByDescending(c => Chave(c.Nome).StartsWith(q)).ThenByDescending(c => c.Instalado).ThenByDescending(c => c.Ultima).Take(8).ToList());
@@ -167,6 +179,10 @@ sealed partial class Biblioteca
                     else Pedido(new JsonObject { ["acao"] = tipo, ["id"] = jogo });
                     return new { };
                 });
+            case "arte":
+                string arq = await NoFio(() => cartoes.All(c => c.Id != jogo) ? throw new Exception("Não encontrei esse jogo") : ArteLarga(jogo)); byte[] ba = arq == "" ? Array.Empty<byte>() : SteamCatalogo.Pequena(arq, 1000);
+                return new { jogo, arte = ba.Length is > 0 and <= 400 * 1024 ? "data:image/jpeg;base64," + Convert.ToBase64String(ba) : "" };
+            case "voltar": return await NoFio<object>(() => { if (Aberto == "") throw new Exception("Nenhum jogo está aberto"); VoltarAoJogo(); return new { }; });
             case "abrir":
                 string tela = (string)m["tela"] ?? "inicio"; if (tela is not ("inicio" or "biblioteca" or "jogo" or "loja" or "gratis" or "downloads" or "ajustes")) throw new Exception("Essa tela não existe");
                 return await NoFio<object>(() => { if (tela == "jogo" && cartoes.All(c => c.Id != jogo)) throw new Exception("Não encontrei esse jogo"); MostrarTela?.Invoke(tela, jogo); return new { }; });

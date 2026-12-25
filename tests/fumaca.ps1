@@ -207,9 +207,10 @@ try {
   $ajuda = (& "$g\cliente.exe") -join ''; Exige ($ajuda -eq 'instalado, protocolo 1') 'a Ilhota consegue saber que o Covil está instalado'
   $n = (Linhas).Count; [IO.File]::WriteAllText("$g\pede.cmd", '"C:\GogTeste\cliente.exe" "{\"v\":1,\"id\":1,\"tipo\":\"resumo\"}" > C:\GogTeste\r1.txt'); $pc = Start-Process "$g\pede.cmd" -PassThru -WindowStyle Hidden; Exige ($pc.WaitForExit(40000)) 'o pedido não fica preso'; $r1 = Get-Content "$g\r1.txt" -Raw -Encoding UTF8; Exige ($r1 -match '"ok":true' -and $r1 -match '"recentes"') 'a ponte abre o Covil quieto e responde'
   [void](Espera 'na lista' $n 60); Start-Sleep 8
-  $r2 = & "$g\cliente.exe" '{"v":1,"id":7,"tipo":"buscar","q":"portal"}' '{"v":1,"id":8,"tipo":"jogar","jogo":"steam:999"}' '{"v":1,"id":9,"tipo":"inventado"}' 'isto nao e json' '{"v":1,"id":10,"tipo":"abrir","tela":"loja"}'
+  $r2 = & "$g\cliente.exe" '{"v":1,"id":7,"tipo":"buscar","q":"portal"}' '{"v":1,"id":8,"tipo":"jogar","jogo":"steam:999"}' '{"v":1,"id":9,"tipo":"inventado"}' 'isto nao e json' '{"v":1,"id":10,"tipo":"abrir","tela":"loja"}' '{"v":1,"id":11,"tipo":"arte","jogo":"steam:620"}' '{"v":1,"id":12,"tipo":"voltar"}'
   $b2 = $r2[0] | ConvertFrom-Json; Exige ($b2.id -eq 7 -and $b2.dados.jogos[0].id -eq 'steam:620' -and $b2.dados.jogos[0].instalado -and $b2.dados.jogos[0].capa -like 'data:image/jpeg*' -and $b2.dados.jogos[0].capa.Length -lt 56000) 'busca pela ponte, com capa pequena'
   Exige (($r2[1] | ConvertFrom-Json).erro -match 'encontrei' -and ($r2[2] | ConvertFrom-Json).erro -match 'desconhecido' -and ($r2[3] | ConvertFrom-Json).ok -eq $false -and ($r2[4] | ConvertFrom-Json).ok) 'pedido errado recebe um erro claro e não derruba a conversa'
+  $ar = $r2[5] | ConvertFrom-Json; Exige ($ar.ok -and $ar.dados.jogo -eq 'steam:620' -and $ar.dados.arte -like 'data:image/jpeg*') "a arte larga vai pela ponte ($([int]($ar.dados.arte.Length / 1024)) KB)"; Exige (($r2[6] | ConvertFrom-Json).erro -match 'Nenhum jogo') 'voltar sem jogo aberto explica'
   Start-Sleep 3; $h = [J]::Achar((Get-Process Covil | Select-Object -First 1).Id); Exige ([J]::IsWindowVisible($h)) 'a ponte traz a janela do Covil'
   Exige (Espera 'loja: 8 jogos com pre' $n 30) 'baixou os preços da Loja'; Real 'loja'
   Exige (Espera 'avulso achado: Meu Jogo' 0 5) 'a pasta de avulsos entrou na biblioteca, com o nome limpo'; Real 'novo'
