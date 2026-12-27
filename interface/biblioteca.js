@@ -282,7 +282,7 @@ function telaDesejos(L) {
 }
 function telaLoja() {
   const L = Bib.loja, B = Bib.busca, v = Bib.vista, n = (L.desejos || []).length, outra = /^(estilo|preco):/.test(v), chip = (k, t, ct) => `<button class="pil ${v === k && !B.q ? 'ativa' : ''}" data-vista="${k}" ${v === k && !B.q ? 'aria-current="page"' : ''}>${t}${ct ? `<span class="ct">${ct}</span>` : ''}</button>`;
-  const corpo = B.q ? (!B.itens ? '' : B.itens.length ? `<div class="grelha">${B.itens.map(cartaoLoja).join('')}</div>` : vazioLoja('Não achei esse jogo', '<button class="bt" data-acao="limpar-loja" style="margin-top:8px">Voltar à Loja</button>')) : v === 'destaques' ? telaDestaques(L) : v === 'desejos' ? telaDesejos(L) : telaLista(Bib.lista);
+  const corpo = B.q ? (!B.itens ? '' : B.itens.length ? `<div class="grelha">${B.itens.map(cartaoLoja).join('')}</div>` : B.procurando ? '<div class="espera ap">Buscando…</div>' : B.falhou ? vazioLoja('Sem internet agora', '<button class="bt" data-acao="buscar-de-novo" style="margin-top:8px">Tentar de novo</button>') : vazioLoja('Não achei esse jogo', '<button class="bt" data-acao="limpar-loja" style="margin-top:8px">Voltar à Loja</button>')) : v === 'destaques' ? telaDestaques(L) : v === 'desejos' ? telaDesejos(L) : telaLista(Bib.lista);
   return `<div class="pag"><div class="topo"><h1 class="t">Loja</h1><label class="campo" style="width:min(340px,34vw)">${ic('magnifying-glass', 16)}<input id="buscaloja" value="${esc(B.q)}" placeholder="Buscar um jogo" aria-label="Buscar um jogo na loja" autocomplete="off" spellcheck="false"></label></div>
     <div class="chips">${chip('destaques', 'Destaques')}${chip('ofertas', 'Ofertas')}${chip('novidades', 'Novidades')}${chip('vendidos', 'Mais vendidos')}${chip('breve', 'Em breve')}${chip('desejos', 'Lista de desejos', n)}<button class="pil ${outra && !B.q ? 'ativa' : ''}" data-menu="estilos">${outra ? esc(nomeDaLista(v)) : 'Estilos e preços'}${ic('sort-ascending', 14)}</button></div>
     <div class="rola loja"><div class="col">${corpo}<button class="ap fonte-dados" data-acao="fonte-precos">Preços do IsThereAnyDeal.com${L.quando ? ', de ' + quando(L.quando) : ''}</button></div></div></div>`;
@@ -296,7 +296,7 @@ function mudarLista(f) { const l = $('.rola'); if (Bib.vista === 'desejos') { Ob
 function andarTrilho(k, para) { const t = $(`[data-fila="${CSS.escape(k)}"]`); if (t) t.scrollBy({ left: para * (t.clientWidth + 16), behavior: 'smooth' }); }
 function setasDosTrilhos(so) { for (const t of so ? [so] : document.querySelectorAll('#pag .trilho')) for (const b of t.parentElement.querySelectorAll('.seta')) { const fim = b.dataset.para === '1' ? t.scrollLeft + t.clientWidth > t.scrollWidth - 8 : t.scrollLeft < 8; if (b.disabled !== fim) b.disabled = fim; b.hidden = t.scrollWidth <= t.clientWidth + 8; } }
 let buscaT;
-function buscarLoja(q) { if (q.trim() && !Bib.busca.q) guardarLugar(); Bib.busca = { q: q.trim(), itens: q.trim() ? Bib.busca.itens : null }; lugar.loja = 0; const r = $('.rola'); if (r && Bib.busca.q) r.scrollTop = 0; desenhar(); clearTimeout(buscaT); if (Bib.busca.q) buscaT = setTimeout(() => mandar('jogo', { acao: 'loja-busca', id: Bib.busca.q }), 160); }
+function buscarLoja(q) { if (q.trim() && !Bib.busca.q) guardarLugar(); Bib.busca = { q: q.trim(), itens: q.trim() ? Bib.busca.itens : null, procurando: true }; lugar.loja = 0; const r = $('.rola'); if (r && Bib.busca.q) r.scrollTop = 0; desenhar(); clearTimeout(buscaT); if (Bib.busca.q) buscaT = setTimeout(() => mandar('jogo', { acao: 'loja-busca', id: Bib.busca.q }), 160); }
 function acharOferta(id) { const L = Bib.loja; for (const l of [L.desejos, L.destaque, L.sugeridos, L.dlcs, ...(L.parecidos || []).map((s) => s.itens), ...(L.filas || []).map((s) => s.itens), Bib.lista.itens, Bib.busca.itens]) { const o = (l || []).find((x) => x.id === id); if (o) return o; } return null; }
 function abrirProduto(id) {
   guardarLugar(); const o = acharOferta(id) || {}, g = Bib.gratis.itens.find((x) => x.produto === id) || {}, antes = Bib.produto, novo = antes.id === id && antes.ofertas ? antes : { id, nome: o.nome || g.nome || (Bib.por[Bib.jogo] || {}).nome || '', tenho: o.tenho, desejo: o.desejo, alvo: o.alvo };
@@ -313,7 +313,7 @@ function compra(p) {
   const cheio = Math.max(m.normal, ...l.map((o) => o.normal)), onde = cheio > p.minimo && p.minimo > 0 ? Math.max(0, Math.min(100, (m.preco - p.minimo) / (cheio - p.minimo) * 100)) : 0;
   return `<section class="card a compra"><h2>${p.tenho ? 'Já é seu' : gr ? 'Grátis na ' + esc(gr.loja) + (gr.ate ? ' até ' + ate(gr.ate) : '') : SELOS[p.selo] || 'Preço'}</h2>
     <div class="grandao">${precoDe(m)}<span class="ap">Na ${esc(m.loja)}${dica(m) ? '. ' + dica(m) : ''}</span>${ativa(m) ? `<span class="ativa-em">${ic('check', 14)}${ativa(m)}</span>` : ''}</div>
-    ${gr ? `<button class="jogar" data-resgata="${esc(gr.id)}">${ic('gift!')}Resgatar de graça</button>` : p.tenho ? '' : `<button class="jogar" data-comprar="${esc(m.loja)}" ${vai(m) ? 'disabled' : ''}>${vai(m) ? 'Abrindo…' : 'Comprar na ' + esc(m.loja)}</button>`}${quer}
+    ${gr ? `<button class="jogar" data-resgata="${esc(gr.id)}">${ic('gift!')}Resgatar de graça</button>` : p.tenho ? '' : `<button class="jogar" data-comprar="${esc(m.loja)}" ${vai(m) ? 'disabled' : ''}>${vai(m) ? 'Abrindo…' : (m.preco ? 'Comprar na ' : 'Pegar na ') + esc(m.loja)}</button>`}${quer}
     ${p.minimo > 0 && cheio > p.minimo ? `<div class="termo" aria-hidden="true"><i style="left:${onde.toFixed(1)}%"></i></div><div class="lin termo-l"><span><b>${reais(p.minimo)}</b><small>Menor da história</small></span>${p.minimoAno && p.minimoAno !== p.minimo ? `<span><b>${reais(p.minimoAno)}</b><small>Menor em 1 ano</small></span>` : ''}<span><b>${reais(cheio)}</b><small>Sem desconto</small></span></div>` : ''}
     ${l.length > 1 ? `<div class="col outras"><h2>Outras lojas</h2>${l.slice(1).map((o) => `<div class="linha" data-k="${esc(o.loja)}"><span><b>${esc(o.loja)}</b>${dica(o) || ativa(o) ? `<small>${[ativa(o), dica(o)].filter(Boolean).join('. ')}</small>` : ''}</span>${precoDe({ ...o, normal: 0 })}${p.tenho ? '' : `<button class="bt mini" data-comprar="${esc(o.loja)}" aria-label="Comprar na ${esc(o.loja)}" ${vai(o) ? 'disabled' : ''}>${vai(o) ? 'Abrindo…' : 'Comprar'}</button>`}</div>`).join('')}</div>` : ''}</section>`;
 }
@@ -338,7 +338,7 @@ function perguntarOnde(titulo, app, abrir) {
 }
 function comprar(loja) {
   const p = Bib.produto, abrir = (onde) => { const k = 'comprar' + loja; if (Bib.ocupado[k]) return; Bib.ocupado[k] = setTimeout(() => solta(k), DEMORA.comprar * 1000); desenhar(); mandar('jogo', { acao: 'comprar', id: p.id, loja, onde }); };
-  if (loja === 'Steam' && Bib.loja.steam && p.app) perguntarOnde('Comprar ' + esc(p.nome), 'No app da Steam', abrir); else abrir('navegador');
+  if (loja === 'Steam' && Bib.loja.steam && p.app) perguntarOnde(((p.ofertas || []).some((o) => o.loja === loja && !o.preco) ? 'Pegar ' : 'Comprar ') + esc(p.nome), 'No app da Steam', abrir); else abrir('navegador');
 }
 // Muda na tela na hora; o app confirma em seguida
 function marcarDesejo(o, quer, alvo) { const L = Bib.loja, d = L.desejos || (L.desejos = []), i = d.findIndex((x) => x.id === o.id); if (!quer) { if (i >= 0) d.splice(i, 1); } else if (i >= 0) d[i].alvo = alvo; else if (o.imagem !== undefined) d.unshift({ ...o, desejo: true, alvo }); }
@@ -396,7 +396,7 @@ const RECEBE_BIB = {
     if (Bib.trocando) { Bib.trocando = false; const r = $('.rola'); if (r && E.tela === 'loja') r.scrollTop = 0; } else if (Bib.loja.tem && m.tem && m.rodada !== Bib.loja.rodada && ['loja', 'produto'].includes(E.tela)) { Bib.lojaNova = m; const { destaque, sugeridos, parecidos, rodada } = Bib.loja; m = { ...m, destaque, sugeridos, parecidos, rodada }; } else Bib.lojaNova = null;
     const novos = Bib.loja.quando !== m.quando; Bib.loja = m; if (!m.tem && E.tela === 'loja') E.tela = 'inicio'; if (novos && Bib.lista.chave) pedirLista(); if (['loja', 'produto', 'gratis'].includes(E.tela) || !lojaNoMenu !== !m.tem) desenhar(); lojaNoMenu = m.tem; },
   'loja-lista': (m) => { const l = Bib.lista; if (m.chave !== l.chave || m.ordem !== l.ordem || m.promo !== l.promo) return; l.itens = m.itens; l.total = m.total; l.pedindo = false; if (E.tela === 'loja') desenhar(); },
-  'loja-busca': (m) => { if (m.q !== Bib.busca.q) return; Bib.busca = { q: m.q, itens: m.itens }; if (E.tela === 'loja') desenhar(); },
+  'loja-busca': (m) => { if (m.q !== Bib.busca.q) return; Bib.busca = { q: m.q, itens: m.itens, procurando: m.procurando, falhou: m.falhou }; if (E.tela === 'loja') desenhar(); },
   produto: (m) => { solta('produto' + m.id); if (Bib.produto.id === m.id) { Bib.produto = m; desenhar(); } pedirFicha(m.app); },
   sobre: (m) => { Bib.sobre[m.id] = m; if (E.tela === 'jogo') desenhar(); pedirFicha(m.app); },
   saves: (m) => { Bib.saves[m.id] = m; if (E.tela === 'jogo') desenhar(); },

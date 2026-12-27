@@ -90,13 +90,14 @@ sealed partial class Precos
     Meu Meus() { var m = tenho(); return m with { Nomes = m.Nomes.Select(Chave).ToHashSet() }; }
     Dictionary<string, Desejo> Quero() { lock (trava) return desejos.Itens.GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.First()); }
 
-    // Jogo que está nos desejos mas não tem oferta na lista (não lançou, saiu de venda): vale o que a Steam diz
+    static bool DeGraca(SteamDetalhes.Det d) => d.Gratis == true && !d.Breve && d.Preco <= 0;
+    // Jogo que não tem oferta na lista (gratuito, não lançou, saiu de venda): vale o que a Steam diz
     Jogo Pegar(string id)
     {
         if (jogos.TryGetValue(id ?? "", out var j)) return j;
         if (id == null || !id.StartsWith("app:") || !int.TryParse(id[4..], out int app)) return null; if (porApp.TryGetValue(app, out j)) return j;
         var d = SteamDetalhes.De(app); if (d == null || d.Nome == "") return null;
-        return new Jogo { Id = id, App = app, Nome = d.Nome, Chave = Chave(d.Nome), Preco = Math.Max(0, d.Preco), Normal = d.Normal, Corte = d.Preco >= 0 && d.Normal > d.Preco ? (int)Math.Round(100 - 100.0 * d.Preco / d.Normal) : 0, Loja = "Steam", SemPreco = d.Preco < 0, Breve = d.Breve, Adulto = d.Adulto };
+        bool gratis = DeGraca(d); return new Jogo { Id = id, App = app, Extra = d.Extra, Nome = d.Nome, Chave = Chave(d.Nome), Preco = Math.Max(0, d.Preco), Normal = d.Normal, Corte = d.Preco >= 0 && d.Normal > d.Preco ? (int)Math.Round(100 - 100.0 * d.Preco / d.Normal) : 0, Loja = "Steam", SemPreco = d.Preco < 0 && !gratis, Breve = d.Breve, Adulto = d.Adulto };
     }
 
     Jogo DoMeu(int app, string nome) => (app > 0 ? porApp.GetValueOrDefault(app) : null) ?? porNome.GetValueOrDefault(Chave(nome));
@@ -190,12 +191,34 @@ sealed partial class Precos
     public string Achar(int app) => porApp.GetValueOrDefault(app)?.Id ?? "";
     public int DesejosNoPreco() { lock (trava) return desejos.Itens.Count(d => jogos.TryGetValue(d.Id, out var j) && NoPreco(d, j)); }
 
+    // A lista de preços responde na hora; a busca da Steam completa com o que não tem preço nela: gratuitos, sem data, fora de venda.
+    // A pergunta à Steam vai sem conta, então os filtros de idioma e de preferências da pessoa não escondem nada.
+    int buscas; readonly Dictionary<string, List<int>> achados = new();
     public async Task Buscar(string texto)
     {
-        string q = Chave(texto); var l = q.Length < 2 ? new List<Jogo>() : await Task.Run(() => jogos.Values.Where(j => j.Chave.Contains(q)).OrderBy(j => !j.Chave.StartsWith(q)).ThenBy(j => j.Extra).ThenBy(j => j.Pop).Take(36).ToList());
-        void M() { var t = Meus(); var d = Quero(); enviar(new { tipo = "loja-busca", q = texto, itens = l.Select(j => Item(j, t, d)).ToList() }); }
-        await Task.Run(M); if (await SteamDetalhes.Buscar(l.Where(j => j.Foto == "").Select(j => j.App))) await Task.Run(M);
+        int vez = Interlocked.Increment(ref buscas); string q = Chave(texto); var palavras = Palavras(texto); if (q.Length < 2) { enviar(new { tipo = "loja-busca", q = texto, itens = Array.Empty<object>() }); return; }
+        bool procurando = true, falhou = false; var daqui = await Task.Run(() => jogos.Values.Where(j => Bate(j)).ToList()); var l = Ordem(daqui);
+        bool Bate(Jogo j) => j.Chave.Contains(q) || palavras.Length > 1 && palavras.All(j.Chave.Contains) && Palavras(j.Nome) is var n && palavras.All(p => n.Any(x => x.StartsWith(p)));
+        List<Jogo> Ordem(IEnumerable<Jogo> x) => x.OrderBy(j => j.Chave == q ? 0 : j.Chave.StartsWith(q) ? 1 : j.Chave.Contains(q) ? 2 : 3).ThenBy(j => j.Extra).ThenBy(j => j.Id.StartsWith("app:")).ThenBy(j => j.Pop).Take(36).ToList();
+        void M() { var t = Meus(); var d = Quero(); enviar(new { tipo = "loja-busca", q = texto, procurando, falhou, itens = l.Select(j => Item(j, t, d)).ToList() }); }
+        await Task.Run(M); await Task.Delay(250); if (vez != buscas) return; // ainda está digitando
+        try
+        {
+            List<int> ids; lock (achados) ids = achados.GetValueOrDefault(q);
+            if (ids == null)
+            {
+                string r = await http.GetStringAsync("https://store.steampowered.com/api/storesearch/?l=brazilian&cc=BR&term=" + Uri.EscapeDataString(texto));
+                ids = (JsonNode.Parse(r)?["items"] as JsonArray ?? new()).Where(i => (string)i?["type"] == "app").Select(i => (int?)i["id"] ?? 0).Where(i => i > 0).Distinct().ToList();
+                lock (achados) { if (achados.Count > 200) achados.Clear(); achados[q] = ids; }
+            }
+            await SteamDetalhes.Buscar(ids.Where(a => !porApp.ContainsKey(a)));
+            falhou = ids.Any(a => !porApp.ContainsKey(a) && SteamDetalhes.De(a) == null); l = Ordem(daqui.Concat(ids.Select(a => Pegar("app:" + a)).Where(j => j != null && (jogos.ContainsKey(j.Id) || !j.Adulto))).DistinctBy(j => j.Id));
+        }
+        catch (Exception e) { Dados.Log("loja (busca na Steam): " + e.Message); falhou = true; }
+        procurando = false; if (vez != buscas) return; await Task.Run(M);
+        if (await SteamDetalhes.Buscar(l.Where(j => j.Foto == "").Select(j => j.App)) && vez == buscas) await Task.Run(M);
     }
+    static string[] Palavras(string n) => Regex.Split(n ?? "", @"[^\p{L}\p{M}\p{Nd}]+").Select(Chave).Where(x => x != "").ToArray();
 
     // ---- página do jogo na loja ----
     public async Task Produto(string id)
@@ -206,7 +229,7 @@ sealed partial class Precos
         if (f == null && !fora) try { f = JsonNode.Parse(await Baixar("j/" + parte + ".json.gz")) as JsonObject ?? new(); lock (fatias) fatias[parte] = (DateTime.Now, f); } catch (Exception e) { Dados.Log("loja (ofertas): " + e.Message); falhou = true; }
         await det; var d = j.App > 0 ? SteamDetalhes.De(j.App) : null; var ofertas = new List<(string Loja, int Preco, int Normal, int Corte, string Url, string Cupom, long Ate, string Ativa)>();
         foreach (var n in f?[id] as JsonArray ?? new()) if (n is JsonArray a && a.Count >= 7 && ((string)a[4] ?? "").StartsWith("https://")) ofertas.Add((lojas.GetValueOrDefault(a[0]?.ToString() ?? "", "Loja"), (int?)a[1] ?? 0, (int?)a[2] ?? 0, (int?)a[3] ?? 0, (string)a[4], (string)a[5] ?? "", (long?)a[6] ?? 0, a.Count > 7 ? (string)a[7] ?? "" : ""));
-        if (fora && d is { Preco: >= 0 }) ofertas.Add(("Steam", d.Preco, d.Normal, j.Corte, "https://store.steampowered.com/app/" + j.App + "/", "", 0, ""));
+        if (fora && d != null && (d.Preco >= 0 || DeGraca(d))) ofertas.Add(("Steam", Math.Max(0, d.Preco), d.Normal, j.Corte, "https://store.steampowered.com/app/" + j.App + "/", "", 0, ""));
         if (d is { Preco: >= 0 }) { int i = ofertas.FindIndex(o => o.Loja == "Steam"); if (i >= 0) { var o = ofertas[i]; ofertas[i] = (o.Loja, d.Preco, d.Normal, d.Normal > 0 ? (int)Math.Round(100 - 100.0 * d.Preco / d.Normal) : 0, o.Url, "", o.Preco == d.Preco ? o.Ate : 0, o.Ativa); } } // o preço oficial da Steam, na hora
         ofertas = ofertas.OrderBy(o => o.Preco).ToList(); links[id] = ofertas.Select(o => (o.Loja, o.Url)).ToList(); int melhor = ofertas.Count > 0 ? ofertas[0].Preco : j.Preco, normal = ofertas.Count > 0 ? ofertas.Max(o => o.Normal) : j.Normal; var q = Quero().GetValueOrDefault(id);
         enviar(new

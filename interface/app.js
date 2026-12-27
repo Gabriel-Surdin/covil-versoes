@@ -201,6 +201,7 @@ const ACOES = {
   'atualizar-bib': () => { Bib.atualizando = true; desenhar(); mandar('jogo', { acao: 'atualizar-tudo' }); },
   'so-promo': () => mudarLista({ promo: !(Bib.vista === 'desejos' ? Bib.ordemDesejos : Bib.lista).promo }),
   'mais-da-lista': () => { Bib.lista.n += 48; Bib.lista.pedindo = true; pedirLista(); desenhar(); },
+  'buscar-de-novo': () => buscarLoja(Bib.busca.q),
   'limpar-loja': () => { const c = $('#buscaloja'); if (c) c.value = ''; buscarLoja(''); },
   'fonte-gratis': () => mandar('jogo', { acao: 'fonte-gratis' }),
   procurar: () => { E.atu = { ...E.atu, estado: 'conferindo' }; desenhar(); mandar('procurar-atualizacao'); },
