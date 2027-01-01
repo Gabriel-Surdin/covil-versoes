@@ -1,13 +1,12 @@
 // Epic Games: conta, biblioteca, download, instalação e atualização pelo legendary, sem o programa da Epic.
 // Jogos que a pessoa já instalou pelo programa da Epic também aparecem e abrem por ele.
-using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 namespace Covil.Lojas;
 
-sealed class Epic : LojaDireta
+sealed partial class Epic : LojaDireta
 {
     public override string Chave => "epic";
     public override string Nome => "Epic";
@@ -129,8 +128,8 @@ sealed class Epic : LojaDireta
     public override async Task Jogar(string id, Posse p)
     {
         if (p.Abrir != "") { await base.Jogar(id, p); return; }
-        if (await Ferramenta.Abrir("legendary", "launch", id, "--skip-version-check") == 0) return;
-        if (await Ferramenta.Abrir("legendary", "launch", id, "--offline") != 0) throw new Exception("A Epic não deixou o jogo abrir. Confira a internet e tente de novo");
+        if (await Ferramenta.Abrir("legendary", "launch", id, "--language", "pt-BR", "--skip-version-check") == 0) return;
+        if (await Ferramenta.Abrir("legendary", "launch", id, "--language", "pt-BR", "--offline") != 0) throw new Exception("A Epic não deixou o jogo abrir. Confira a internet e tente de novo");
     }
 
     // ---- baixar, atualizar, tirar ----
@@ -139,6 +138,9 @@ sealed class Epic : LojaDireta
         var r = await Ferramenta.Rodar("legendary", 120, "info", id, "--json"); int i = r.Saida.IndexOf('{'); if (i < 0) throw new Exception("A Epic não informou o tamanho agora");
         var m = JsonNode.Parse(r.Saida[i..])?["manifest"]; long baixa = (long?)m?["download_size"] ?? 0, disco = (long?)m?["disk_size"] ?? 0;
         if (baixa == 0) throw new Exception("Este jogo não pode ser baixado pelo Covil");
+        // Jogo em partes: conta só as que vão ser baixadas
+        long Soma(string k, string[] tags) => (m[k] as JsonArray ?? new()).Where(x => tags.Contains((string)x?["tag"])).Sum(x => (long?)x["size"] ?? 0);
+        if (await Etiquetas(id) is { } quais && Soma("tag_download_size", quais) is > 0 and var b) (baixa, disco) = (Math.Min(baixa, b), Math.Min(disco, Soma("tag_disk_size", quais)));
         return (baixa, Math.Max(baixa, disco) + (1L << 30));
     }
 
@@ -146,24 +148,13 @@ sealed class Epic : LojaDireta
     public override async Task Baixar(Tarefa t, CancellationToken parar)
     {
         if (!t.Atualizar && t.Total == 0) { t.Total = (await Medida(t.Numero)).Baixa; t.Nova = !Directory.Exists(Destino(t)); }
-        string motivo = ""; bool acabou = false; double maior = 0;
-        void Linha(string l)
-        {
-            if (Regex.Match(l, @"Progress: ([\d.]+)%") is { Success: true } p) { maior = Math.Max(maior, double.Parse(p.Groups[1].Value, CultureInfo.InvariantCulture)); t.Baixado = (long)(t.Total * maior / 100); }
-            else if (Regex.Match(l, @"Download size: ([\d.]+) MiB") is { Success: true } s && t.Atualizar) t.Total = (long)(double.Parse(s.Groups[1].Value, CultureInfo.InvariantCulture) * 1048576);
-            else if (l.Contains("Finished installation") || l.Contains("already up to date", StringComparison.OrdinalIgnoreCase)) acabou = true;
-            else if (Regex.Match(l, @"(?:! Failure:|ERROR:|CRITICAL:)\s*(.+)") is { Success: true } e) motivo = e.Groups[1].Value;
-        }
-        Directory.CreateDirectory(t.Pasta);
-        await Ferramenta.Longo("legendary", Linha, parar, t.Atualizar ? new[] { "-y", "update", t.Numero, "--skip-sdl", "--skip-dlcs" } : new[] { "-y", "install", t.Numero, "--base-path", t.Pasta, "--game-folder", NomeDePasta(t.Nome, t.Numero), "--skip-sdl", "--with-dlcs" });
-        if (Lista()[t.Numero] is not JsonObject j || !acabou)
-        {
-            Dados.Log("epic (baixar): " + motivo);
-            throw new Exception(motivo.Contains("space", StringComparison.OrdinalIgnoreCase) ? "Falta espaço no disco" : motivo.Contains("Login", StringComparison.OrdinalIgnoreCase) ? "A Epic pediu para entrar de novo" : motivo.Contains("third-party") ? "Este jogo instala pelo programa de outra loja" : "A internet ou a Epic falhou");
-        }
-        Atualizar.Remove(t.Numero); t.Estado = "instalando";
+        Directory.CreateDirectory(t.Pasta); var tags = await Etiquetas(t.Numero);
+        string erro = await Fase(t, t.Atualizar, parar, (t.Atualizar ? new[] { "-y", "update", t.Numero } : new[] { "-y", "install", t.Numero, "--base-path", t.Pasta, "--game-folder", NomeDePasta(t.Nome, t.Numero) }).Concat(Pedido(tags)).Append("--skip-dlcs"));
+        if (Lista()[t.Numero] is not JsonObject || erro != "") throw Falha(erro);
+        await Completar(t, t.Numero, tags, parar); await BaixarExpansoes(t, parar);
+        Atualizar.Remove(t.Numero); t.Estado = "instalando"; var j = Lista()[t.Numero];
         // Peça que o jogo pede na primeira vez (ex.: Visual C++). Se não der, o jogo pode abrir mesmo assim.
-        if (!t.Atualizar && j["prereq_info"] is JsonObject q && (string)q["path"] is { Length: > 0 } peca)
+        if (!t.Atualizar && j?["prereq_info"] is JsonObject q && (string)q["path"] is { Length: > 0 } peca)
         {
             string pasta = (string)j["install_path"] ?? "", exe = Path.Combine(pasta, peca);
             if (Processos.Dentro(exe, pasta) && File.Exists(exe)) try { await Rodar(exe, (string)q["args"] ?? ""); } catch (Exception e) { Dados.Log("epic (peça extra): " + e.Message); }
@@ -189,6 +180,8 @@ sealed class Epic : LojaDireta
     {
         if (!Conectada || Lista().Count == 0) return;
         var r = await Ferramenta.Rodar("legendary", 200, "list-installed", "--check-updates", "--tsv"); if (r.Codigo != 0) return;
-        Atualizar = r.Saida.Split('\n').Skip(1).Select(l => l.TrimEnd('\r').Split('\t')).Where(c => c.Length >= 5 && c[4] == "True").Select(c => c[0]).ToHashSet();
+        var novos = r.Saida.Split('\n').Skip(1).Select(l => l.TrimEnd('\r').Split('\t')).Where(c => c.Length >= 5 && c[4] == "True").Select(c => c[0]).ToHashSet();
+        var lista = Lista(); novos.RemoveWhere(id => (bool?)lista[id]?["is_dlc"] == true); // expansão atualiza junto com o jogo (Incompletos)
+        var falta = await Incompletos(); if (falta.Count > 0) Dados.Log("epic: " + falta.Count + " para completar"); novos.UnionWith(falta); Atualizar = novos;
     }
 }

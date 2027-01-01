@@ -157,3 +157,12 @@ Toda versão nova PRECISA mandar `pronta`, senão ela mesma se desfaz.
 ## 0.12.1
 - Tamanho antes de instalar: `LojaDireta.Medida` guarda por 7 dias em `tamanhos-lojas.json` e junta pedidos iguais. `info` responde duas vezes: na hora (pasta, espaço, `medindo`) e quando a loja responde. `info-antes` antecipa.
 - Espera: botão desligado que termina em "…" ganha a rodinha sozinho (`vivo` em `troca.js`). `.espera` e `.barra.indo` também se mexem. Tela nova que espera algo usa um desses três ou `.osso`.
+
+## 0.13.4: jogo completo (`Lojas/EpicCompleto.cs`)
+- Alguns jogos da Epic vêm em partes com etiqueta (Hogwarts Legacy: 6 arquivos `pt-BR`). O `--skip-sdl` do legendary baixa só o básico: NUNCA usar. A lista das partes vem de `api.legendary.gl/v1/sdl/<jogo>.json`.
+- `Escolher`: tudo o que não é idioma, mais português e inglês. Na dúvida, a parte entra. Sem a lista, `--disable-sdl` (vem tudo).
+- `Completar`: depois de toda fase, `list-files` contra o disco. Para baixar só o que falta, o Covil escreve o `<jogo>.resume` com o que já está bom e usa `--disable-patching`. Sem isso, um download de parte pausado no meio deixa arquivo cortado que o legendary conta como pronto.
+- Arquivo maior que o esperado não é tocado (pode ser mod). `Incompletos` põe na fila de atualização quem está sem parte ou sem expansão.
+- Expansões: uma por uma, porque `update --with-dlcs` para o programa se alguma não estiver instalada. A que falha só tenta de novo quando o Covil reabre.
+- `launch --language pt-BR`: sem isso o legendary manda só `pt`.
+- O app novo da Epic (`com.epicgames.eglv2`) guarda os instalados em `installations.jsonl`, não mais em `ProgramData`. O Covil ainda não lê nem escreve lá.

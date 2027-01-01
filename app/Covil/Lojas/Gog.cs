@@ -173,7 +173,12 @@ sealed class Gog : LojaDireta
     {
         var o = await Pedir(End("api.gog.com", "/products/" + id + "?expand=downloads&locale=pt-BR"));
         var l = (o?["downloads"]?["installers"] as JsonArray ?? new()).Where(i => (string)i?["os"] == "windows").ToList();
-        return new[] { "br", "pt", "en" }.Select(x => l.FirstOrDefault(i => (string)i["language"] == x)).FirstOrDefault(i => i != null) ?? l.FirstOrDefault() ?? throw new Exception("Este jogo não tem instalador para Windows na GOG");
+        static JsonNode Melhor(List<JsonNode> l, params string[] linguas) => linguas.Select(x => l.FirstOrDefault(i => (string)i["language"] == x)).FirstOrDefault(i => i != null);
+        var jogo = Melhor(l, "br", "pt", "en") ?? l.FirstOrDefault() ?? throw new Exception("Este jogo não tem instalador para Windows na GOG");
+        // Em alguns jogos o português vem num pacote à parte: entra junto
+        var pacote = Melhor((o["downloads"]["language_packs"] as JsonArray ?? new()).Where(i => (string)i?["os"] == "windows").ToList(), "br", "pt");
+        var todos = new JsonArray(); foreach (var (de, extra) in new[] { (jogo, false), (pacote, true) }) foreach (var f in de?["files"] as JsonArray ?? new()) { var c = f.DeepClone(); c["pacote"] = extra; todos.Add(c); }
+        return new JsonObject { ["files"] = todos };
     }
     static long Soma(JsonNode i) => (i["files"] as JsonArray ?? new()).Sum(f => (long?)f?["size"] ?? 0);
     public override async Task<(long, long)> Tamanho(string id) { long t = Soma(await Instalador(id)); return (t, t * 2); }
@@ -188,7 +193,7 @@ sealed class Gog : LojaDireta
     public override async Task Baixar(Tarefa t, CancellationToken parar)
     {
         var inst = await Instalador(t.Numero); var arquivos = inst["files"] as JsonArray ?? new(); string temp = Temp(t); Directory.CreateDirectory(temp);
-        long feitos = 0; t.Total = Soma(inst); var prontos = new List<string>();
+        long feitos = 0; t.Total = Soma(inst); var prontos = new List<string>(); var pacotes = new List<string>();
         long jaTem = Directory.GetFiles(temp).Sum(f => new FileInfo(f).Length);
         if (new DriveInfo(Path.GetPathRoot(Path.GetFullPath(t.Pasta))!).AvailableFreeSpace < t.Total * 2 - jaTem) throw new Exception("Falta espaço no disco: libere " + Math.Ceiling((t.Total * 2 - jaTem) / 1073741824.0) + " GB ou escolha outra pasta");
         foreach (var f in arquivos)
@@ -204,7 +209,7 @@ sealed class Gog : LojaDireta
                 await Conferir(Local((string)link["checksum"]), destino + ".parcial", parar);
                 File.Move(destino + ".parcial", destino);
             }
-            feitos += new FileInfo(destino).Length; t.Baixado = feitos; prontos.Add(destino);
+            feitos += new FileInfo(destino).Length; t.Baixado = feitos; ((bool)f["pacote"] ? pacotes : prontos).Add(destino);
         }
         string exe = prontos.FirstOrDefault(p => p.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) ?? throw new Exception("O instalador da GOG não veio completo");
         parar.ThrowIfCancellationRequested();
@@ -212,6 +217,7 @@ sealed class Gog : LojaDireta
         string pasta = Path.Combine(t.Pasta, NomeDePasta(t.Nome, "GOG " + t.Numero));
         await Rodar(exe, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=\"" + pasta + "\"");
         if (!Instalados().ContainsKey(t.Numero)) throw new Exception("O instalador terminou, mas o jogo não apareceu");
+        foreach (var p in pacotes.Where(p => p.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))) { await Rodar(p, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=\"" + pasta + "\""); Dados.Log("gog: pacote em português instalado"); }
         try { LimparDownload(t); } catch (Exception e) { Dados.Log("gog (limpar): " + e.Message); }
     }
     static string Local(string u) => Teste != "" && u != null ? Regex.Replace(u, "^https://", Teste + "/") : u ?? "";

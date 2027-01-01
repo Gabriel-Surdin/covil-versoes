@@ -15,14 +15,18 @@ class F {
     Func<string, string> depois = k => { int i = Array.IndexOf(a, k); return i >= 0 && i + 1 < a.Length ? a[i + 1] : ""; };
     if (nome == "legendary") {
       string c = Environment.GetEnvironmentVariable("LEGENDARY_CONFIG_PATH"), inst = Path.Combine(c, "installed.json"), conta = Path.Combine(c, "user.json");
-      Action<string, string> gravar = (pasta, v) => File.WriteAllText(inst, "{\"Falso1\":{\"app_name\":\"Falso1\",\"title\":\"Epic Falso\",\"install_path\":\"" + J(pasta) + "\",\"install_size\":60000000,\"version\":\"" + v + "\",\"is_dlc\":false,\"prereq_info\":null}}");
+      Action<string, string> gravar = (pasta, v) => File.WriteAllText(inst, "{\"Falso1\":{\"app_name\":\"Falso1\",\"title\":\"Epic Falso\",\"install_path\":\"" + J(pasta) + "\",\"install_size\":60000000,\"version\":\"" + v + "\",\"is_dlc\":false,\"install_tags\":[" + (tudo.Contains("--install-tag pt-BR") ? "\"\",\"pt-BR\"" : "\"\"") + "],\"prereq_info\":null}}");
       Func<string> onde = () => { var m = System.Text.RegularExpressions.Regex.Match(Ler(inst), "install_path\":\"(.*?)\""); return m.Groups[1].Value.Replace("\\\\", "\\"); };
       if (tudo.StartsWith("auth --code")) { if (a[2] != "c0d1g0ep1c") return 1; File.WriteAllText(conta, "{\"displayName\":\"Teste\"}"); return 0; }
       if (tudo.StartsWith("list-games")) {
+        File.WriteAllText(Path.Combine(c, "version.json"), "{\"data\":{\"game_overrides\":{\"sdl_config\":{\"Falso1\":1}}}}");
         Directory.CreateDirectory(Path.Combine(c, "metadata")); string m = "{\"app_name\":\"@\",\"app_title\":\"#\",\"metadata\":{\"title\":\"#\",\"namespace\":\"ns\",\"id\":\"it\",\"developer\":\"Estúdio Épico\",\"categories\":[{\"path\":\"games\"},{\"path\":\"applications\"}],\"keyImages\":[]$}}";
         File.WriteAllText(Path.Combine(c, "metadata", "Falso1.json"), m.Replace("@", "Falso1").Replace("#", "Epic Falso").Replace("$", "")); File.WriteAllText(Path.Combine(c, "metadata", "Fora1.json"), m.Replace("@", "Fora1").Replace("#", "Vive na EA").Replace("$", ",\"customAttributes\":{\"ThirdPartyManagedApp\":{\"value\":\"The EA App\"}}"));
         Console.WriteLine("App name,App title,Version,Is DLC\nFalso1,\"Epic, Falso\",2,False\nDlc1,Extra,1,True\nFora1,Vive na EA,,False"); return 0; }
       if (a[0] == "info") { Console.WriteLine("{\"game\":{},\"install\":null,\"manifest\":{\"download_size\":50000000,\"disk_size\":60000000}}"); return 0; }
+      // o português é uma parte separada, e de propósito não vem na primeira vez: o Covil tem que notar e completar
+      if (tudo.StartsWith("list-files Falso1")) { Console.WriteLine("[{\"filename\":\"jogo.exe\",\"sha_hash\":\"aa\",\"install_tags\":[],\"file_size\":" + new FileInfo(jogo).Length + "},{\"filename\":\"vozes-pt.bin\",\"sha_hash\":\"bb\",\"install_tags\":[\"pt-BR\"],\"file_size\":10},{\"filename\":\"vozes-de.bin\",\"sha_hash\":\"cc\",\"install_tags\":[\"de-DE\"],\"file_size\":10}]"); return 0; }
+      if (tudo.StartsWith("-y install Falso1") && tudo.Contains("--disable-patching")) { File.WriteAllText(Path.Combine(onde(), "vozes-pt.bin"), "0123456789"); File.Copy(Path.Combine(c, "tmp", "Falso1.resume"), @"C:\GogTeste\completar.txt", true); File.Delete(Path.Combine(c, "tmp", "Falso1.resume")); Console.Error.WriteLine("[cli] INFO: Finished installation process in 1.00 seconds."); return 0; }
       if (tudo.StartsWith("-y install Falso1") || tudo.StartsWith("-y update Falso1")) {
         bool novo = a[1] == "install"; string pasta = novo ? Path.Combine(depois("--base-path"), depois("--game-folder")) : onde(); Directory.CreateDirectory(Path.Combine(c, "tmp"));
         Console.Error.WriteLine("[cli] INFO: Download size: 47.68 MiB (Compression savings: 9.0%)");

@@ -162,7 +162,7 @@ try {
   VaiAoJogo 'Jogo Falso'; Foto '11-gog-jogo'; Aperta '.heroi .jogar'; Start-Sleep 2; Foto '12-gog-instalar'; Aperta '#ok'; Tela 'Downloads'; Start-Sleep 3; Foto '13-gog-baixando'
   Aperta '[data-jogo=pausar]'; Exige (Espera 'pausado: Jogo Falso' $n 10) 'pausou'; Start-Sleep 2; Foto '14-gog-pausado'
   $parte = (Get-ChildItem -Path C:\, D:\ -Directory -Filter Jogos -ErrorAction SilentlyContinue | Get-ChildItem -Recurse -File -Force -Filter *.parcial | Measure-Object Length -Sum).Sum; Diz "parado em $parte bytes"; Exige ($parte -gt 1MB) 'guardou o que já baixou'
-  Aperta '[data-jogo=continuar]'; Exige (Espera 'pronto: Jogo Falso' $n 90) 'continuou, conferiu e instalou'; Start-Sleep 2
+  Aperta '[data-jogo=continuar]'; Exige (Espera 'pronto: Jogo Falso' $n 90) 'continuou, conferiu e instalou'; Exige (Espera 'gog: pacote em portugu' $n 5) 'o pacote em português da GOG veio junto'; Start-Sleep 2
   Exige ((Get-Content "$g\pedidos.txt") -match 'continua de [1-9]') 'continuou de onde parou, sem baixar de novo'
   VaiAoJogo 'Jogo Falso'; Foto '15-gog-pronto'; Aperta '.heroi .jogar'; Exige (Espera 'abriu: gog:1001' $n 30) 'abriu o jogo'; Exige ([bool](Get-Process jogo -ErrorAction SilentlyContinue)) 'o jogo está aberto'
   Start-Process $exe; Start-Sleep 4; Foto '16-gog-jogando'; Aperta '.heroi .jogar'; Exige (Espera 'fechou: gog:1001' $n 30) 'o botão Parar fechou o jogo'
@@ -176,7 +176,7 @@ try {
   Tela 'Biblioteca'; Start-Sleep 1; Foto '21-biblioteca'
   VaiAoJogo 'Epic Falso'; Aperta '.heroi .jogar'; Start-Sleep 3; Foto '22-epic-instalar'; Aperta '#ok'; Tela 'Downloads'; Start-Sleep 3; Foto '23-epic-baixando'
   Aperta '[data-jogo=pausar]'; Exige (Espera 'pausado: Epic Falso' $n 10) 'pausou a Epic'; Start-Sleep 2; Exige (-not (Get-Process legendary -ErrorAction SilentlyContinue)) 'pausar parou mesmo o download'
-  Aperta '[data-jogo=continuar]'; Exige (Espera 'pronto: Epic Falso' $n 60) 'continuou e instalou pela Epic'; Exige ((Get-Content "$g\pedidos.txt") -match 'ferramenta continua de [1-9]') 'a Epic continuou de onde parou'; Start-Sleep 2
+  Aperta '[data-jogo=continuar]'; Exige (Espera 'pronto: Epic Falso' $n 60) 'continuou e instalou pela Epic'; $pe = (Get-Content "$dados\epic\installed.json" -Raw | ConvertFrom-Json).Falso1.install_path; Exige ((Test-Path "$pe\vozes-pt.bin") -and (Espera 'epic: conferido Falso1, 2 arquivos' $n 5)) 'percebeu que o português não veio e completou'; Exige ((Get-Content "$g\completar.txt" -Raw).Trim() -eq 'aa:jogo.exe') 'só pediu o que faltava'; Exige ((Get-Content "$g\pedidos.txt") -match 'ferramenta continua de [1-9]') 'a Epic continuou de onde parou'; Start-Sleep 2
   VaiAoJogo 'Epic Falso'; Aperta '.heroi .jogar'; Exige (Espera 'abriu: epic:Falso1' $n 30) 'abriu o jogo da Epic'; Start-Process $exe; Start-Sleep 4; Aperta '.heroi .jogar'; Exige (Espera 'fechou: epic:Falso1' $n 30) 'fechou o jogo da Epic'
   $m = (Linhas).Count; Aperta '[aria-label=Ajustes]'; Aperta '.sec >> text=Lojas'; Aperta '[aria-label="Atualizar Epic"]'; Exige (Espera 'epic: 1 com vers' $m 30) 'viu que há versão nova'; Start-Sleep 2; Tela 'Downloads'; Start-Sleep 1; Foto '24-atualizando'
   Exige (Espera 'pronto: Epic Falso' $m 60) 'atualizou o jogo sozinho'; Exige ((Get-Content "$dados\epic\installed.json" -Raw) -match '"version":"2"') 'é a versão nova'; Start-Sleep 2
