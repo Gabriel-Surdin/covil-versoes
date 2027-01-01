@@ -82,7 +82,7 @@ sealed partial class Biblioteca
     void Bater()
     {
         if (!janela.Visible && ++volta % 4 != 0) return;
-        OlharCom(); int r = Steam.Rodando(); if (r == 0 && comAberto) r = comId;
+        OlharCom(); int r = SemFantasma(Steam.Rodando()); if (r == 0 && comAberto) r = comId;
         if (r != rodando || abrindo != 0 && (r == abrindo || DateTime.Now - abrindoDesde > TimeSpan.FromSeconds(45)))
         {
             int antes = rodando; rodando = r; abrindo = 0;
@@ -98,6 +98,31 @@ sealed partial class Biblioteca
             var inst = Steam.Instalados();
             janela.NaTela(() => { if (a != assinatura) _ = Ler(); else VerDownloads(inst); });
         });
+    }
+
+    // Às vezes o jogo fecha e a Steam continua dizendo que ele está aberto. Se o Covil viu o jogo rodando na pasta dele e
+    // ele sumiu de lá, vale o que o Covil viu. Jogo que nunca apareceu na pasta (roda de outro lugar) segue a palavra da Steam.
+    int steamId, steamSumiu, fantasma; bool steamVisto, steamOlhando;
+    int SemFantasma(int r)
+    {
+        if (r != steamId) { steamId = r; steamSumiu = fantasma = 0; steamVisto = false; }
+        if (r == 0) return 0;
+        string pasta = jogos.GetValueOrDefault(r)?.Inst?.Pasta;
+        if (!steamOlhando && !string.IsNullOrEmpty(pasta))
+        {
+            steamOlhando = true;
+            _ = Task.Run(() =>
+            {
+                bool? aberto = null; try { aberto = Processos.JogoAberto(pasta); } catch { }
+                janela.NaTela(() =>
+                {
+                    steamOlhando = false; if (r != steamId || aberto == null) return;
+                    if (aberto == true) { steamVisto = true; steamSumiu = fantasma = 0; }
+                    else if (steamVisto && ++steamSumiu >= 3) { steamVisto = false; fantasma = r; Dados.Log("fechou, mas a Steam ainda diz que está aberto: steam:" + r); } // um iniciador fecha antes de o jogo abrir: espera um pouco
+                });
+            });
+        }
+        return r == fantasma ? 0 : r;
     }
 
     void VerDownloads(List<Steam.Instalacao> inst)
@@ -220,12 +245,13 @@ sealed partial class Biblioteca
         List<Process> Do() => Processos.Na(pasta);
         bool sobrou = await Task.Run(async () =>
         {
-            foreach (var p in Do()) { try { if (forcar) p.Kill(); else p.CloseMainWindow(); } catch { } }
-            for (int i = 0; i < 12; i++) { await Task.Delay(1000); if (Do().Count == 0) return false; }
+            bool pediu = forcar; foreach (var p in Do()) { try { if (forcar) p.Kill(); else pediu |= p.CloseMainWindow(); } catch { } }
+            for (int i = 0; i < (pediu ? 12 : 3); i++) { await Task.Delay(1000); if (Do().Count == 0) return false; } // sem janela não há a quem pedir: pergunta logo se é para forçar
             return true;
         });
         Fim("parar" + id);
         if (sobrou) janela.Enviar(new { tipo = "nao-fechou", id });
+        else if (rodando != 0 && id == "steam:" + rodando) { fantasma = steamId == rodando ? rodando : 0; steamVisto = false; if (comId == rodando) { comId = 0; comAberto = false; } Dados.Log("parou: " + id); Bater(); }
     }
 
     // ---- listas da pessoa ----

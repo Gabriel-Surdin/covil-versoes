@@ -129,6 +129,13 @@ static class Processos
         try { return Path.GetFullPath(caminho).StartsWith(Path.GetFullPath(pasta).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase); } catch { return false; }
     }
 
+    // Quem recolhe o relatório de erro às vezes sobra depois que o jogo fecha: sozinho, não é o jogo
+    static readonly string[] Ajudantes = { "CrashReportClient", "crashpad_handler", "UnityCrashHandler64", "UnityCrashHandler32" };
+    public static bool JogoAberto(string pasta)
+    {
+        var l = Na(pasta); try { return l.Any(p => { try { return !Ajudantes.Contains(p.ProcessName, StringComparer.OrdinalIgnoreCase); } catch { return false; } }); } finally { l.ForEach(p => p.Dispose()); }
+    }
+
     public static List<Process> Na(string pasta)
     {
         var l = new List<Process>();

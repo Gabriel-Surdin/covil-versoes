@@ -95,7 +95,7 @@ static class Steam
     // O jogo da Steam que está aberto agora (0 = nenhum)
     public static int Rodando()
     {
-        try { using var k = Registry.CurrentUser.OpenSubKey(Chave); return k?.GetValue("RunningAppID") is int i ? i : 0; } catch { return 0; }
+        try { using var k = Registry.CurrentUser.OpenSubKey(Chave); return k?.GetValue("RunningAppID") is int i && i != 0 && !Caiu() ? i : 0; } catch { return 0; }
     }
 
     // A Steam só escreve no arquivo do jogo quanto já baixou quando pausa ou termina. Enquanto baixa, o registro dela diz
@@ -136,6 +136,12 @@ static class Steam
         var l = Process.GetProcessesByName("steam"); if (l.Length == 0) Process.Start(new ProcessStartInfo(exe, "-silent") { UseShellExecute = true })?.Dispose(); foreach (var p in l) p.Dispose();
         for (int i = 0; i < 90; i++) { Thread.Sleep(1000); if (Pronta()) { Thread.Sleep(2000); return; } }
         throw new Exception("A Steam ainda não terminou de abrir. Entre nela e tente de novo");
+    }
+    // A Steam anota o próprio processo e apaga ao sair. Anotação de um processo que não existe mais = ela caiu, e o que disse por último não vale
+    static bool Caiu()
+    {
+        using var k = Registry.CurrentUser.OpenSubKey(Chave + "\\ActiveProcess"); if (k?.GetValue("pid") is not int pid || pid == 0) return false;
+        try { using var p = Process.GetProcessById(pid); return !p.ProcessName.Equals("steam", StringComparison.OrdinalIgnoreCase); } catch (ArgumentException) { return true; }
     }
     static bool Pronta()
     {
