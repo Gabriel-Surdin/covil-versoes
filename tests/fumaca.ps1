@@ -235,7 +235,19 @@ try {
   Exige (Jogando $true 30) 'o Covil vê o jogo da Steam aberto'; Start-Sleep 12; Exige (Jogando $true 1) 'e ele continua aberto'; $pj.Kill(); Exige (Jogando $false 60) 'o jogo fechou: o Parar some mesmo com a Steam dizendo que está aberto'
   $pj = Start-Process "$pt\portal2.exe" -PassThru; Exige (Jogando $true 40) 'abriu de novo: volta a mostrar'; $pj.Kill(); Exige (Jogando $false 60) 'e fecha de novo'
   Set-ItemProperty 'HKCU:\Software\Valve\Steam' RunningAppID 0 -Type DWord; Start-Sleep 12; Set-ItemProperty 'HKCU:\Software\Valve\Steam' RunningAppID 620 -Type DWord; Exige (Jogando $true 30) 'sem nunca ver o jogo na pasta, vale a palavra da Steam'
-  & "$g\cliente.exe" '{"v":1,"id":1,"tipo":"parar","jogo":"steam:620"}' | Out-Null; Exige (Jogando $false 30) 'e o Parar resolve na hora'; Set-ItemProperty 'HKCU:\Software\Valve\Steam' RunningAppID 0 -Type DWord; Start-Sleep 12; Remove-Item "$pt\portal2.exe"
+  & "$g\cliente.exe" '{"v":1,"id":1,"tipo":"parar","jogo":"steam:620"}' | Out-Null; Exige (Jogando $false 30) 'e o Parar resolve na hora'; Set-ItemProperty 'HKCU:\Software\Valve\Steam' RunningAppID 0 -Type DWord; Start-Sleep 12
+  # jogo que ignora o pedido de fechar, com duas janelas: o Parar encerra mesmo assim. E o que fecha devagar tem tempo de gravar
+  [IO.File]::WriteAllText("$g\surdo.cs", 'using System.Windows.Forms; class J { static Form F(string t) { var f = new Form { Text = t, Width = 400, Height = 200 }; f.FormClosing += (s, e) => e.Cancel = true; return f; } [System.STAThread] static void Main() { F("Jogo Surdo 2").Show(); Application.Run(F("Jogo Surdo")); } }')
+  [IO.File]::WriteAllText("$g\lento.cs", 'using System.Windows.Forms; class J { [System.STAThread] static void Main() { Application.Run(new Form { Text = "Jogo Lento" }); System.Threading.Thread.Sleep(12000); System.IO.File.WriteAllText(@"C:\GogTeste\gravou.txt", "sim"); } }')
+  foreach ($x in 'surdo', 'lento') { & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe "/out:$g\$x.exe" /r:System.Windows.Forms.dll "$g\$x.cs"; Exige ($LASTEXITCODE -eq 0) "montou o jogo $x" }
+  function Sumiu($seg) { $f = (Get-Date).AddSeconds($seg); while ((Get-Process portal2 -ErrorAction SilentlyContinue) -and (Get-Date) -lt $f) { Start-Sleep 1 }; return -not (Get-Process portal2 -ErrorAction SilentlyContinue) }
+  foreach ($x in 'surdo', 'lento') {
+    Copy-Item "$g\$x.exe" "$pt\portal2.exe" -Force; Start-Process "$pt\portal2.exe"; Set-ItemProperty 'HKCU:\Software\Valve\Steam' RunningAppID 620 -Type DWord; Exige (Jogando $true 30) "o jogo $x abriu"; $m = (Linhas).Count
+    if ($x -eq 'surdo') { Start-Process $exe; Start-Sleep 4; VaiAoJogo 'Portal 2'; Aperta '.heroi .jogar' } else { & "$g\cliente.exe" '{"v":1,"id":1,"tipo":"parar","jogo":"steam:620"}' | Out-Null }
+    Exige (Sumiu 35) "o Parar fecha o jogo $x"; $como = if ($x -eq 'surdo') { 'encerrado' } else { 'fechou ao pedir' }; Exige (Espera "parar: steam:620, $como" $m 10) "jogo ${x}: $como"; Exige (Jogando $false 30) 'e volta o Jogar'
+    Set-ItemProperty 'HKCU:\Software\Valve\Steam' RunningAppID 0 -Type DWord; Start-Sleep 12
+  }
+  Exige (Test-Path "$g\gravou.txt") 'o jogo lento terminou de gravar'; Remove-Item "$pt\portal2.exe"
   Exige (Espera 'clássicos: 2 jogos de 2 consoles' 0 20) 'leu os clássicos pelo nome da pasta'; Exige (Espera 'capas de clássicos: 1 de 2' 0 60) 'a capa de verdade veio do acervo aberto'
   Real 'classicos'; $m = (Linhas).Count; VaiAoJogo 'Jogo de Teste'; Aperta '.heroi .jogar'; Start-Sleep 12; Foto '38-baixando-emulador'; Exige (Espera 'abriu: classico:nes' $m 240) 'baixou o RetroArch de verdade e abriu o jogo'; Start-Sleep 6; Foto '39-classico-aberto'
   Real 'abre-painel'; Exige (Espera 'painel aberto' $m 10) 'o painel abre por cima do jogo'; Start-Sleep 5; Foto '42-painel'; Exige (@((Linhas) -match 'painel fechado').Count -eq 0) 'e continua aberto'

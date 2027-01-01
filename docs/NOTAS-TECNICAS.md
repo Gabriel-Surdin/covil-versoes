@@ -59,7 +59,7 @@ Toda versão nova PRECISA mandar `pronta`, senão ela mesma se desfaz.
 - `Lojas/SteamCatalogo.cs`: nomes e imagens pelo catálogo público da loja (lotes de 100), em `catalogo.json` e `imagens\steam`.
 - `Lojas/SteamConta.cs`: login na página oficial, num WebView2 separado (`lojas\steam`). Lê só a lista de jogos da conta; nunca copiar nem registrar o token.
 - `Biblioteca.cs`: junta tudo, confere a cada 2,5 s. Listas da pessoa em `listas.json`.
-- Mensagens novas: página manda `jogo {acao, id}` e `listas`; app manda `biblioteca`, `downloads`, `rodando`, `avisar`, `nao-fechou`.
+- Mensagens novas: página manda `jogo {acao, id}` e `listas`; app manda `biblioteca`, `downloads`, `rodando`, `avisar`, `nao-fechou` (o Windows não deixou encerrar: a página oferece fechar como administrador).
 - Pausar e cancelar download só dá na própria Steam; o botão abre a tela dela.
 - O teste usa uma Steam de mentira (`C:\SteamTeste`). Login de verdade, jogar, instalar e progresso real só se confirmam no PC do dono.
 - O histórico (`localconfig.vdf`) inclui reembolsados e emprestados: serve só para horas e última vez, nunca para pôr jogo na lista (corrigido na 0.3.1).

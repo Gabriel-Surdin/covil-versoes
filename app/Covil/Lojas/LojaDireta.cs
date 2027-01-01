@@ -136,8 +136,49 @@ static class Processos
         var l = Na(pasta); try { return l.Any(p => { try { return !Ajudantes.Contains(p.ProcessName, StringComparer.OrdinalIgnoreCase); } catch { return false; } }); } finally { l.ForEach(p => p.Dispose()); }
     }
 
+    delegate bool Cada(IntPtr h, IntPtr x);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Cada f, IntPtr x);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, int m, IntPtr a, IntPtr b);
+    static List<IntPtr> Janelas(List<Process> l)
+    {
+        var ids = l.Select(p => p.Id).ToHashSet(); var j = new List<IntPtr>();
+        EnumWindows((h, x) => { if (IsWindowVisible(h)) { GetWindowThreadProcessId(h, out int pid); if (ids.Contains(pid)) j.Add(h); } return true; }, IntPtr.Zero); return j;
+    }
+
+    // Fecha tudo o que roda de dentro da pasta. Primeiro pede (WM_CLOSE) e dá 8 s; se a janela já sumiu, o jogo está se fechando
+    // (pode estar gravando) e ganha até 20 s. Depois encerra. administrador = a pessoa aceitou fechar um jogo que o Windows protege.
+    public static (bool Sobrou, string Como) Encerrar(string pasta, bool administrador)
+    {
+        List<Process> l = Na(pasta); void Solta() { foreach (var p in l) p.Dispose(); } bool Resta() { Solta(); l = Na(pasta); return l.Count > 0; }
+        try
+        {
+            if (l.Count == 0) return (false, "já estava fechado");
+            if (administrador)
+            {
+                try { using var t = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "taskkill.exe"), "/F " + string.Join(" ", l.Select(p => "/PID " + p.Id))) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden }); t?.WaitForExit(15000); }
+                catch (System.ComponentModel.Win32Exception e) when (e.NativeErrorCode == 1223) { Dados.Log("parar: a pessoa desistiu"); }
+                for (int i = 0; i < 10; i++) { if (!Resta()) return (false, "encerrado como administrador"); Thread.Sleep(500); }
+                return (true, "");
+            }
+            var js = Janelas(l); foreach (var h in js) PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero);
+            var r = Stopwatch.StartNew(); double limite = js.Count > 0 ? 8 : 2;
+            while (r.Elapsed.TotalSeconds < (js.Count > 0 && Janelas(l).Count == 0 ? 20 : limite)) { Thread.Sleep(500); if (!Resta()) return (false, "fechou ao pedir"); }
+            string erro = "";
+            for (int i = 0; i < 10; i++) // um iniciador pode abrir o jogo de novo: insiste um pouco
+            {
+                foreach (var p in l) try { p.Kill(); } catch (Exception e) { erro = e.Message; }
+                Thread.Sleep(500); if (!Resta()) return (false, "encerrado");
+            }
+            Dados.Log("parar: " + erro); return (true, "");
+        }
+        finally { Solta(); }
+    }
+
     public static List<Process> Na(string pasta)
     {
+        try { pasta = new DirectoryInfo(pasta).ResolveLinkTarget(true)?.FullName ?? pasta; } catch { } // pasta levada para outro disco por um atalho: o Windows conta o lugar de verdade
         var l = new List<Process>();
         foreach (var p in Process.GetProcesses())
             if (p.Id != Environment.ProcessId && Dentro(Caminho(p.Id), pasta) && !Path.GetFileName(Caminho(p.Id)).StartsWith("unins", StringComparison.OrdinalIgnoreCase)) l.Add(p); else p.Dispose();

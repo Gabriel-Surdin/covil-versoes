@@ -8,7 +8,7 @@ const Bib = {
 try { Object.assign(Bib.ordemDesejos, JSON.parse(localStorage.getItem('desejos') || '{}')); } catch { }
 const ORDENS = { recentes: 'Jogados há pouco', nome: 'Nome', horas: 'Mais horas', tamanho: 'Espaço em disco' };
 // O que demora mostra na hora que começou; o app avisa quando termina ("fim"), e o tempo limite evita botão preso
-const DEMORA = { conectar: 600, atualizar: 90, instalar: 10, desinstalar: 6, parar: 20, downloads: 4, info: 40, produto: 30, resgatar: 3, comprar: 3, nuvem: 300, 'save-guardar': 120, 'save-voltar': 300, verificar: 4, 'ver-na-loja': 4, 'avulso-escolher': 900, 'abrir-com-escolher': 900, 'avulso-pasta': 900, 'classicos-pasta': 900, 'classico-desistir': 4, 'classico-escolher': 900 };
+const DEMORA = { conectar: 600, atualizar: 90, instalar: 10, desinstalar: 6, parar: 45, 'parar-forca': 60, downloads: 4, info: 40, produto: 30, resgatar: 3, comprar: 3, nuvem: 300, 'save-guardar': 120, 'save-voltar': 300, verificar: 4, 'ver-na-loja': 4, 'avulso-escolher': 900, 'abrir-com-escolher': 900, 'avulso-pasta': 900, 'classicos-pasta': 900, 'classico-desistir': 4, 'classico-escolher': 900 };
 const direta = (id) => !!(Bib.por[id] || {}).direta;
 function pedir(acao, id, certeza) {
   const k = acao + (id || ''), j = Bib.por[id];
@@ -49,7 +49,7 @@ const tempo = (j) => j.minutos ? horas(j.minutos) + (j.minutos < 60 ? ' jogados'
 function botao(j) {
   if (Cl.preparo[j.id]) return botaoPreparo(j);
   if (Bib.abrindo === j.id) return `<button class="jogar" disabled>${ic('play!')}Abrindo…</button>`;
-  if (Bib.ocupado['parar' + j.id]) return `<button class="jogar" disabled>${ic('stop!')}Parando…</button>`;
+  if (Bib.ocupado['parar' + j.id] || Bib.ocupado['parar-forca' + j.id]) return `<button class="jogar" disabled>${ic('stop!')}Parando…</button>`;
   if (Bib.ocupado['desinstalar' + j.id] && j.direta) return `<button class="jogar" disabled>${ic('trash')}Desinstalando…</button>`;
   if (Bib.ocupado['instalar' + j.id] && !baixandoDe(j.id)) return `<button class="jogar" disabled>${ic('download-simple')}${esc(abrindo(j))}</button>`;
   if (Bib.rodando === j.id) return `<button class="jogar" data-jogo="parar" data-id="${esc(j.id)}">${ic('stop!')}Parar</button>`;
@@ -389,7 +389,7 @@ const RECEBE_BIB = {
     desenhar();
   },
   downloads: (m) => { Bib.downloads = m.itens; for (const d of m.itens) if (Bib.ocupado['instalar' + d.id]) solta('instalar' + d.id); desenhar(); },
-  rodando: (m) => { if (Bib.rodando === m.id && Bib.abrindo === m.abrindo) return; if (!m.id && Bib.rodando) solta('parar' + Bib.rodando); Bib.rodando = m.id; Bib.abrindo = m.abrindo; desenhar(); },
+  rodando: (m) => { if (Bib.rodando === m.id && Bib.abrindo === m.abrindo) return; if (!m.id && Bib.rodando) { solta('parar' + Bib.rodando); solta('parar-forca' + Bib.rodando); } Bib.rodando = m.id; Bib.abrindo = m.abrindo; desenhar(); },
   gratis: (m) => { solta('resgatarconferir'); const t = JSON.stringify(m); if (t === ultimaGratis) return; ultimaGratis = t; Bib.gratis = m; marcarTroca(); desenhar(); },
   loja: (m) => { const t = JSON.stringify(m); if (t === ultimaLoja) return; ultimaLoja = t;
     // as sugestões mudaram sozinhas com a Loja aberta: troca só quando a pessoa sair e voltar, para nada pular na frente dela
@@ -404,5 +404,5 @@ const RECEBE_BIB = {
   avisar: (m) => m.leva ? aviso(m.texto, m.parte ? 'Entrar' : 'Ver', () => ir(m.leva, m.parte), m.leva) : aviso(m.texto),
   info: (m) => { solta('info' + m.id); if (!Bib.info || Bib.info.id !== m.id || !$('#pasta')) return; Bib.info = { ...m, tamanho: m.tamanho < 0 ? Bib.info.tamanho : m.tamanho, precisa: m.tamanho < 0 ? Bib.info.precisa : m.precisa, medindo: m.tamanho < 0 ? Bib.info.medindo : m.medindo, erro: m.tamanho < 0 ? Bib.info.erro : m.erro }; pintarInstalar(); },
   fim: (m) => solta(m.acao || ''),
-  'nao-fechou': (m) => { solta('parar' + m.id); const j = Bib.por[m.id]; if (j) aviso(j.nome + ' não fechou', 'Forçar', () => pedir('parar-forca', m.id)); }
+  'nao-fechou': (m) => { solta('parar' + m.id); const j = Bib.por[m.id]; if (j) aviso('O Windows não deixou fechar ' + j.nome, 'Fechar como administrador', () => pedir('parar-forca', m.id)); }
 };

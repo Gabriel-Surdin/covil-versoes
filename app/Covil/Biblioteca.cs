@@ -238,20 +238,21 @@ sealed partial class Biblioteca
     void SemSteam(string acao, int id) { Fim(acao + (id == 0 ? "" : "steam:" + id)); MandarRodando(); Avisar("Não encontrei a Steam neste PC"); }
     void Fim(string acao) => janela.Enviar(new { tipo = "fim", acao }); // solta o botão que ficou esperando
 
-    // Fecha o jogo com educação; se ele não fechar, a página pergunta se é para forçar
+    // Pede para o jogo fechar; se ele não der ouvidos, encerra. Só sobra pergunta quando o Windows não deixa (jogo aberto como administrador)
+    readonly HashSet<string> parando = new();
     async Task Parar(string id, string pasta, bool forcar)
     {
-        if (string.IsNullOrEmpty(pasta) || !Directory.Exists(pasta)) { Fim("parar" + id); return; }
-        List<Process> Do() => Processos.Na(pasta);
-        bool sobrou = await Task.Run(async () =>
+        if (string.IsNullOrEmpty(pasta) || !Directory.Exists(pasta)) { Dados.Log("parar: sem pasta, " + id); Fim("parar" + id); Fim("parar-forca" + id); Avisar("Não achei a pasta do jogo para fechar"); return; }
+        if (!parando.Add(id)) return; bool sobrou = true; string como = "";
+        try { (sobrou, como) = await Task.Run(() => Processos.Encerrar(pasta, forcar)); } catch (Exception e) { Dados.Log("parar: " + e.Message); } finally { parando.Remove(id); }
+        Dados.Log("parar: " + id + ", " + (sobrou ? "não fechou" : como)); Fim("parar" + id); Fim("parar-forca" + id);
+        if (sobrou)
         {
-            bool pediu = forcar; foreach (var p in Do()) { try { if (forcar) p.Kill(); else pediu |= p.CloseMainWindow(); } catch { } }
-            for (int i = 0; i < (pediu ? 12 : 3); i++) { await Task.Delay(1000); if (Do().Count == 0) return false; } // sem janela não há a quem pedir: pergunta logo se é para forçar
-            return true;
-        });
-        Fim("parar" + id);
-        if (sobrou) janela.Enviar(new { tipo = "nao-fechou", id });
-        else if (rodando != 0 && id == "steam:" + rodando) { fantasma = steamId == rodando ? rodando : 0; steamVisto = false; if (comId == rodando) { comId = 0; comAberto = false; } Dados.Log("parou: " + id); Bater(); }
+            if (forcar) { Avisar("Não consegui fechar o jogo"); return; }
+            if (!janela.NaFrente) MostrarTela?.Invoke("jogo", id); // o pedido veio da Ilhota, da bandeja ou do painel
+            janela.Enviar(new { tipo = "nao-fechou", id });
+        }
+        else if (rodando != 0 && id == "steam:" + rodando) { fantasma = steamId == rodando ? rodando : 0; steamVisto = false; if (comId == rodando) { comId = 0; comAberto = false; } Bater(); }
     }
 
     // ---- listas da pessoa ----
